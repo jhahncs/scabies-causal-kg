@@ -16,13 +16,20 @@
 - `main.py --primekg data/primekg/kg.csv --keyword scabies` 실행 경로 추가
 - 미니 PrimeKG CSV 픽스처로 로더 테스트 추가
 
+## Day 3 — 2026-12-13 (PanDerm 반영, Ahn 지시)
+- 파운데이션 모델로 PanDerm(Nature Medicine 2025, ViT-Large) 채택: 임상 이미지 인코더 역할
+- `scabies_kg/panderm.py` 인터페이스 추가: torch 지연 임포트, 임베딩 요약 레코드, KG 이미지 노드에 메타데이터 부착 (원본 벡터는 KG 밖에 저장)
+- 가중치/임베딩 파일을 `.gitignore`에 추가, `requirements-optional.txt` 분리
+- 이 환경에는 torch/GPU가 없어 실제 추론은 가중치와 라이선스 확인 후 GPU 환경에서 연결 예정
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 3: 실제 PrimeKG `kg.csv` 다운로드 후 옴(scabies) 노드와 1-hop 이웃 확인, 결과 요약 저장
-- Day 4: PrimeKG 부분그래프와 합성 이미지 에피소드 병합 — 굴 자국 표현형을 PrimeKG 표현형 노드에 연결
-- Day 5: CSV 입력 형식 정의 — 병원 메타데이터 명세와 맞춘 표 스키마, 샘플 CSV 읽기
-- Day 6: 굴 자국 기하 표현 — 폴리라인 길이, 굴곡도 계산 함수와 테스트
-- Day 7: 온톨로지 매핑 표 — HPO/UBERON/MONDO 용어 매핑 파일 구조
-- Day 8: 메타패스 추출 — 후보 인과쌍에 대한 경로 후보 순위화 초안
+- Day 4: 실제 PrimeKG `kg.csv` 다운로드 후 옴(scabies) 노드와 1-hop 이웃 확인, 결과 요약 저장
+- Day 5: PanDerm 가중치 공개 여부와 라이선스 확인, 체크포인트 로딩 코드 연결
+- Day 6: PrimeKG 부분그래프와 합성 이미지 에피소드 병합 — 굴 자국 표현형을 PrimeKG 표현형 노드에 연결
+- Day 7: CSV 입력 형식 정의 — 병원 메타데이터 명세와 맞춘 표 스키마, 샘플 CSV 읽기
+- Day 8: 굴 자국 기하 표현 — 폴리라인 길이, 굴곡도 계산 함수와 테스트
+- Day 9: 온톨로지 매핑 표 — HPO/UBERON/MONDO 용어 매핑 파일 구조
+- Day 10: 메타패스 추출 — 후보 인과쌍에 대한 경로 후보 순위화 초안
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.

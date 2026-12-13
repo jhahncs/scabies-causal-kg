@@ -1,0 +1,6 @@
+# Optional dependencies for PanDerm image encoding.
+# The core KG code runs with plain Python and does not need these.
+# Exact versions will be pinned after checking the PanDerm repository:
+# https://github.com/SiyuanYan1/PanDerm
+torch
+Pillow

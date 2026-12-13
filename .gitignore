@@ -7,3 +7,9 @@ data/
 *.dcm
 *.nii
 *.nii.gz
+# Model weights and embeddings must never be committed
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+embeddings/
