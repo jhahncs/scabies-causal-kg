@@ -1,15 +1,19 @@
-"""Day 1 entry point: build the synthetic graph, validate it, print paths.
+"""Entry point.
 
-Run:
+Run the synthetic sample:
     python3 main.py
+
+Extract a scabies subgraph from a downloaded PrimeKG kg.csv:
+    python3 main.py --primekg data/primekg/kg.csv --keyword scabies
 """
 
+import argparse
 from pathlib import Path
 
-from scabies_kg import build_sample_graph
+from scabies_kg import build_sample_graph, extract_keyword_subgraph
 
 
-def main() -> None:
+def run_sample() -> None:
     kg = build_sample_graph()
     print(f"Sample graph: {kg.summary()}")
 
@@ -32,6 +36,30 @@ def main() -> None:
 
     output = kg.to_json(Path(__file__).parent / "output" / "sample_graph.json")
     print(f"\nExported: {output}")
+
+
+def run_primekg(path: str, keywords: list[str]) -> None:
+    kg = extract_keyword_subgraph(path, keywords)
+    print(f"PrimeKG subgraph for {keywords}: {kg.summary()}")
+    for edge in kg.edges[:50]:
+        source = kg.nodes[edge.source]
+        target = kg.nodes[edge.target]
+        relation = edge.properties.get("primekg_relation", "")
+        print(f"  {source.label} ({source.type.value}) -[{relation}]- {target.label} ({target.type.value})")
+    output = kg.to_json(Path(__file__).parent / "output" / "primekg_subgraph.json")
+    print(f"\nExported: {output}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--primekg", help="Path to PrimeKG kg.csv")
+    parser.add_argument("--keyword", action="append", default=["scabies"])
+    args = parser.parse_args()
+
+    if args.primekg:
+        run_primekg(args.primekg, args.keyword)
+    else:
+        run_sample()
 
 
 if __name__ == "__main__":

@@ -44,6 +44,7 @@ class EdgeType(str, Enum):
     PRECEDES = "precedes"            # course stage -> course stage
     REDUCES = "reduces"              # treatment -> mite activity / phenotype
     TREATED_BY = "treated_by"
+    ASSOCIATED_WITH = "associated_with"  # PrimeKG association, NOT causal
 
 
 # Ontology order tiers for causal direction checks.
@@ -76,6 +77,7 @@ OBSERVATION_EDGES = {
     EdgeType.LOCATED_IN,
     EdgeType.CONSISTENT_WITH,
     EdgeType.TREATED_BY,
+    EdgeType.ASSOCIATED_WITH,
 }
 
 
