@@ -3,8 +3,8 @@
 Run the synthetic sample:
     python3 main.py
 
-Extract a scabies subgraph from a downloaded PrimeKG kg.csv:
-    python3 main.py --primekg data/primekg/kg.csv --keyword scabies
+Extract a scabies subgraph from OptimusKG (requires: pip install optimuskg):
+    python3 main.py --optimuskg --keyword scabies
 """
 
 import argparse
@@ -38,26 +38,26 @@ def run_sample() -> None:
     print(f"\nExported: {output}")
 
 
-def run_primekg(path: str, keywords: list[str]) -> None:
-    kg = extract_keyword_subgraph(path, keywords)
-    print(f"PrimeKG subgraph for {keywords}: {kg.summary()}")
+def run_optimuskg(keywords: list[str]) -> None:
+    kg = extract_keyword_subgraph(keywords)
+    print(f"OptimusKG subgraph for {keywords}: {kg.summary()}")
     for edge in kg.edges[:50]:
         source = kg.nodes[edge.source]
         target = kg.nodes[edge.target]
-        relation = edge.properties.get("primekg_relation", "")
+        relation = edge.properties.get("optimuskg_relation", "")
         print(f"  {source.label} ({source.type.value}) -[{relation}]- {target.label} ({target.type.value})")
-    output = kg.to_json(Path(__file__).parent / "output" / "primekg_subgraph.json")
+    output = kg.to_json(Path(__file__).parent / "output" / "optimuskg_subgraph.json")
     print(f"\nExported: {output}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--primekg", help="Path to PrimeKG kg.csv")
+    parser.add_argument("--optimuskg", action="store_true", help="Extract from OptimusKG")
     parser.add_argument("--keyword", action="append", default=["scabies"])
     args = parser.parse_args()
 
-    if args.primekg:
-        run_primekg(args.primekg, args.keyword)
+    if args.optimuskg:
+        run_optimuskg(args.keyword)
     else:
         run_sample()
 

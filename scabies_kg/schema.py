@@ -44,7 +44,7 @@ class EdgeType(str, Enum):
     PRECEDES = "precedes"            # course stage -> course stage
     REDUCES = "reduces"              # treatment -> mite activity / phenotype
     TREATED_BY = "treated_by"
-    ASSOCIATED_WITH = "associated_with"  # PrimeKG association, NOT causal
+    ASSOCIATED_WITH = "associated_with"  # OptimusKG association, NOT causal
 
 
 # Ontology order tiers for causal direction checks.

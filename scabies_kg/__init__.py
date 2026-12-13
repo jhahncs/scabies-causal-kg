@@ -1,7 +1,7 @@
 """Scabies image-causal knowledge graph prototype."""
 
 from .graph import KnowledgeGraph
-from .primekg import extract_keyword_subgraph, find_seed_nodes
+from .optimus_kg import extract_keyword_subgraph, find_seed_nodes
 from .sample_data import build_sample_graph
 from .schema import Edge, EdgeType, Node, NodeType
 

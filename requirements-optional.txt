@@ -4,3 +4,4 @@
 # https://github.com/SiyuanYan1/PanDerm
 torch
 Pillow
+optimuskg
