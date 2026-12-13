@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+output/
+# Clinical data must never be committed
+data/
+*.dcm
+*.nii
+*.nii.gz
