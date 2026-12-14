@@ -12,6 +12,16 @@ python3 main.py
 python3 -m unittest discover -s tests -v
 ```
 
+OptimusKG 실제 데이터 확인 (Day 4, 선택 의존성):
+
+```bash
+pip install optimuskg
+OPTIMUSKG_CACHE_DIR=/path/outside/repo python3 main.py --optimuskg --keyword scabies
+```
+
+캐시(약 280MB)는 저장소 밖에 둔다. OptimusKG에는 "scabies" 질병 노드가
+없어서 시드는 표현형 노드 하나만 잡힌다. 자세한 결과는 `PROGRESS.md` Day 4.
+
 ## 현재 구조
 
 - `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier

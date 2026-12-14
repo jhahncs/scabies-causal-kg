@@ -24,9 +24,18 @@
 - 이 환경에는 torch/GPU가 없어 실제 추론은 가중치와 라이선스 확인 후 GPU 환경에서 연결 예정
 
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 4: `optimuskg` 클라이언트로 실제 OptimusKG를 받아 옴(scabies) 노드와 1-hop 이웃 확인, 결과 요약 저장
+## Day 4 — 2026-12-14 (실제 OptimusKG 로드, 옴 커버리지 확인)
+- `optimuskg` 클라이언트(1.0.0)를 별도 venv에 설치하고 실제 OptimusKG LCC를 받았다: 노드 191,737개, 간선 21,833,630개 (데이터셋 v3.2, 캐시는 저장소 밖 `~/workspace/research/causal-kg/data-cache/optimuskg`, GitHub에 올리지 않음).
+- 발견 1: Harvard Dataverse가 클라이언트 기본 User-Agent(`python-requests`)에 HTTP 403을 반환한다. 설명형 User-Agent를 보내면 성공하므로, 다운로드 구간에만 헤더를 패치하는 `_dataverse_user_agent()`를 로더에 추가했다.
+- 발견 2: 전체 테이블을 메모리에 올리면 이 환경에서 메모리 부족으로 죽는다. 로더를 lazy Polars 스캔으로 바꿔 키워드 후보 노드, 시드에 닿는 간선, 그 이웃 노드만 수집한다.
+- 발견 3 (중요): OptimusKG에는 이름이 "scabies"인 질병(DIS) 노드가 없다. 이름이 맞는 시드는 표현형 `HP_6000899 Positive skin scabies test` 하나뿐이고, 1-hop 이웃은 부모 표현형 `HP_0430117 Positive skin infectious agent test` 하나다 (부분그래프 노드 2개, 간선 1개).
+- 속성 어딘가에 scabies가 언급되는 노드는 시드와 분리해 보고한다: `CHEMBL1525 PERMETHRIN`(정의에 scabies 치료 언급), `CHEMBL3183440`(동의어 Crotamiton, "antiscabies"), `MONDO_0021201 skin infection`(설명에 기생충 감염 예시로 scabies 언급).
+- 앵커 후보 확인: `MONDO_0004389 mite infestation`은 존재하고 1-hop에 유전자 4개(PTPRF, EGFLAM, IL31, IGHE), 부모 `parasitic ectoparasitic infectious disease`, 자식 `trombiculiasis`가 있다 (노드 7개, 간선 6개). 즉 우리 쪽에 옴 질병 노드를 직접 만들고 mite infestation·HP 표현형·치료제에 연결하는 설계가 필요하다.
+- 코드: `inspect_keyword_subgraph()`/`inspect_from_rows()`/`summarize_coverage()` 추가, `main.py --optimuskg`가 시드·언급·부분그래프를 출력하고 `output/optimuskg_summary.json`을 저장한다. `--keyword` 기본값 중복 버그도 고쳤다.
+- 실행: `OPTIMUSKG_CACHE_DIR=<캐시 경로> python3 main.py --optimuskg --keyword scabies` (optimuskg 설치 필요), 테스트 10개 통과.
+
 - Day 5: PanDerm 가중치 공개 여부와 라이선스 확인, 체크포인트 로딩 코드 연결
-- Day 6: OptimusKG 부분그래프와 합성 이미지 에피소드 병합 — 굴 자국 표현형을 OptimusKG 표현형 노드에 연결
+- Day 6: OptimusKG 앵커 병합 — 우리 옴 질병 노드를 직접 만들어 `MONDO_0004389 mite infestation`, `HP_6000899` 표현형, 퍼메트린/크로타미톤에 연결하고 합성 이미지 에피소드와 병합 (Day 4 발견 반영)
 - Day 7: CSV 입력 형식 정의 — 병원 메타데이터 명세와 맞춘 표 스키마, 샘플 CSV 읽기
 - Day 8: 굴 자국 기하 표현 — 폴리라인 길이, 굴곡도 계산 함수와 테스트
 - Day 9: 온톨로지 매핑 표 — HPO/UBERON/MONDO 용어 매핑 파일 구조

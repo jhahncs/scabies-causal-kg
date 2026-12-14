@@ -47,3 +47,28 @@ class TestOptimusKGLoader(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCoverageSummary(unittest.TestCase):
+    def test_mentions_are_not_seeds(self):
+        from scabies_kg.optimus_kg import inspect_from_rows
+
+        rows = NODE_ROWS + [
+            {"id": "CHEMBL1", "label": "DRG",
+             "properties": json.dumps(
+                 {"name": "PERMETHRIN",
+                  "mrdef": "used in the treatment of scabies"})},
+        ]
+        kg, summary = inspect_from_rows(rows, EDGE_ROWS, ["scabies"])
+        self.assertEqual(
+            [seed["id"] for seed in summary["seed_nodes"]], ["MONDO:001"]
+        )
+        self.assertEqual(
+            [m["id"] for m in summary["property_mentions_not_seed"]],
+            ["CHEMBL1"],
+        )
+        self.assertEqual(summary["subgraph"]["nodes"], len(kg.nodes))
+        self.assertEqual(
+            summary["subgraph"]["edges_by_relation"],
+            {"ASSOCIATED_WITH": 1, "HAS_PHENOTYPE": 1},
+        )

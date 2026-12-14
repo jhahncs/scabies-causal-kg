@@ -8,9 +8,10 @@ Extract a scabies subgraph from OptimusKG (requires: pip install optimuskg):
 """
 
 import argparse
+import json
 from pathlib import Path
 
-from scabies_kg import build_sample_graph, extract_keyword_subgraph
+from scabies_kg import build_sample_graph, inspect_keyword_subgraph
 
 
 def run_sample() -> None:
@@ -39,25 +40,37 @@ def run_sample() -> None:
 
 
 def run_optimuskg(keywords: list[str]) -> None:
-    kg = extract_keyword_subgraph(keywords)
+    kg, summary = inspect_keyword_subgraph(keywords)
     print(f"OptimusKG subgraph for {keywords}: {kg.summary()}")
+    print("Seed nodes (name match):")
+    for seed in summary["seed_nodes"]:
+        print(f"  {seed['id']} ({seed['label']}) {seed['name']}")
+    print("Property mentions that are not seeds:")
+    for mention in summary["property_mentions_not_seed"]:
+        print(f"  {mention['id']} ({mention['label']}) {mention['name']}")
     for edge in kg.edges[:50]:
         source = kg.nodes[edge.source]
         target = kg.nodes[edge.target]
         relation = edge.properties.get("optimuskg_relation", "")
         print(f"  {source.label} ({source.type.value}) -[{relation}]- {target.label} ({target.type.value})")
-    output = kg.to_json(Path(__file__).parent / "output" / "optimuskg_subgraph.json")
+    output_dir = Path(__file__).parent / "output"
+    output = kg.to_json(output_dir / "optimuskg_subgraph.json")
+    summary_path = output_dir / "optimuskg_summary.json"
+    summary_path.write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     print(f"\nExported: {output}")
+    print(f"Summary: {summary_path}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--optimuskg", action="store_true", help="Extract from OptimusKG")
-    parser.add_argument("--keyword", action="append", default=["scabies"])
+    parser.add_argument("--keyword", action="append", default=None)
     args = parser.parse_args()
 
     if args.optimuskg:
-        run_optimuskg(args.keyword)
+        run_optimuskg(args.keyword or ["scabies"])
     else:
         run_sample()
 
