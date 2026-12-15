@@ -80,6 +80,15 @@ OBSERVATION_EDGES = {
     EdgeType.ASSOCIATED_WITH,
 }
 
+# Evidence edges point from an observation back to its presumed cause
+# (BurrowTrack -indicates-> MiteFactor). They are neither observation
+# bookkeeping nor forward causal claims, so causal path search skips them.
+EVIDENCE_EDGES = {EdgeType.INDICATES}
+
+# Forward causal (mechanism) edges: everything that is not observation
+# bookkeeping, an association, or backward evidence.
+CAUSAL_EDGES = frozenset(set(EdgeType) - OBSERVATION_EDGES - EVIDENCE_EDGES)
+
 
 @dataclass(frozen=True)
 class Node:

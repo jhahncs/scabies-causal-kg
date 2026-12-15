@@ -49,6 +49,7 @@ from types import SimpleNamespace
 from typing import Callable
 
 from .graph import KnowledgeGraph
+from .schema import NodeType
 
 SOURCE_REPO = "https://github.com/SiyuanYan1/PanDerm"
 LICENSE = "CC-BY-NC-ND 4.0 (non-commercial academic research, attribution)"
@@ -63,6 +64,7 @@ class CheckpointVariant:
     upstream_model_name: str  # name passed to upstream get_encoder()
     checkpoint_filename: str  # file name from the upstream README
     embedding_dim: int | None  # None = verify on first real load
+    record_model_name: str  # model name written into EmbeddingRecord / KG
 
 
 CHECKPOINT_VARIANTS: dict[str, CheckpointVariant] = {
@@ -73,6 +75,7 @@ CHECKPOINT_VARIANTS: dict[str, CheckpointVariant] = {
         upstream_model_name="PanDerm_Large_LP",
         checkpoint_filename="panderm_ll_data6_checkpoint-499.pth",
         embedding_dim=1024,  # confirmed in upstream feature-extraction notebook
+        record_model_name="PanDerm ViT-Large",
     ),
     "base": CheckpointVariant(
         key="base",
@@ -81,6 +84,7 @@ CHECKPOINT_VARIANTS: dict[str, CheckpointVariant] = {
         upstream_model_name="PanDerm_Base_LP",
         checkpoint_filename="panderm_bb_data6_checkpoint-499.pth",
         embedding_dim=None,  # not yet verified against a real checkpoint
+        record_model_name="PanDerm_Base ViT-Base",
     ),
 }
 
@@ -100,7 +104,15 @@ class PanDermConfig:
     upstream_repo_path: str | None = None  # local clone of SiyuanYan1/PanDerm
     image_size: int = 224
     device: str = "cuda"
-    model_name: str = "PanDerm ViT-Large"
+    # None = take the name from the variant, so a Base run is never
+    # recorded as "PanDerm ViT-Large". Set explicitly only to override.
+    model_name: str | None = None
+
+    @property
+    def resolved_model_name(self) -> str:
+        if self.model_name:
+            return self.model_name
+        return resolve_variant(self.variant).record_model_name
 
 
 @dataclass(frozen=True)
@@ -291,7 +303,7 @@ def summarize_embedding(
     norm = math.sqrt(sum(value * value for value in vector))
     return EmbeddingRecord(
         image_id=image_id,
-        model_name=config.model_name,
+        model_name=config.resolved_model_name,
         checkpoint_path=config.checkpoint_path,
         dimension=len(vector),
         l2_norm=norm,
@@ -304,13 +316,25 @@ def attach_embedding_record(
     image_node_id: str,
     record: EmbeddingRecord,
 ) -> None:
-    """Attach embedding metadata to a ClinicalImage node in the KG."""
+    """Attach embedding metadata to a ClinicalImage node in the KG.
+
+    Only the checkpoint file name goes into the graph, not its local path:
+    exported KG JSON is meant to be shareable, and an absolute path such
+    as /home/<user>/... says nothing useful to other readers.
+    """
     if image_node_id not in kg.nodes:
         raise KeyError(f"Unknown image node: {image_node_id}")
     node = kg.nodes[image_node_id]
+    if node.type != NodeType.CLINICAL_IMAGE:
+        raise ValueError(
+            f"Node {image_node_id!r} is {node.type.value}, not "
+            f"{NodeType.CLINICAL_IMAGE.value}; embeddings describe images."
+        )
     node.properties["panderm_embedding"] = {
         "model_name": record.model_name,
-        "checkpoint_path": record.checkpoint_path,
+        "checkpoint_file": (
+            Path(record.checkpoint_path).name if record.checkpoint_path else None
+        ),
         "dimension": record.dimension,
         "l2_norm": record.l2_norm,
         "storage_path": record.storage_path,
