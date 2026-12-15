@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict, deque
+from collections.abc import Iterable
 from pathlib import Path
 
-from .schema import OBSERVATION_EDGES, TIER, Edge, EdgeType, Node
+from .schema import CAUSAL_EDGES, OBSERVATION_EDGES, TIER, Edge, EdgeType, Node
 
 
 class KnowledgeGraph:
@@ -48,6 +49,16 @@ class KnowledgeGraph:
             # the track is evidence pointing back to its cause.
             if edge.type == EdgeType.INDICATES:
                 continue
+            # Structural nodes (Episode, ClinicalImage, BodySite) have no
+            # tier, so a causal edge touching one cannot be order-checked.
+            # Report it instead of letting it pass silently.
+            if source_tier < 0 or target_tier < 0:
+                warnings.append(
+                    f"{source.id} ({source.type.value}) -{edge.type.value}-> "
+                    f"{target.id} ({target.type.value}): causal edge touches a "
+                    "structural node without a tier"
+                )
+                continue
             if source_tier >= 0 and target_tier >= 0 and source_tier > target_tier:
                 warnings.append(
                     f"{source.id} ({source.type.value}, tier {source_tier}) "
@@ -55,24 +66,51 @@ class KnowledgeGraph:
                 )
         return warnings
 
-    def find_paths(self, start: str, goal: str, max_depth: int = 6) -> list[list[Edge]]:
-        """Breadth-first search for directed paths from start to goal."""
+    def find_paths(
+        self,
+        start: str,
+        goal: str,
+        max_depth: int = 6,
+        edge_types: Iterable[EdgeType] | None = None,
+    ) -> list[list[Edge]]:
+        """Breadth-first search for simple directed paths from start to goal.
+
+        edge_types restricts which edge types may be followed; None follows
+        every edge (observation, evidence and causal mixed). Paths never
+        revisit a node, so self-loops and cycles are not followed.
+        """
         if start not in self.nodes or goal not in self.nodes:
             return []
+        allowed = None if edge_types is None else set(edge_types)
         results: list[list[Edge]] = []
         queue: deque[tuple[str, list[Edge]]] = deque([(start, [])])
         while queue:
             current, path = queue.popleft()
-            if len(path) > max_depth:
-                continue
             if current == goal and path:
                 results.append(path)
                 continue
+            if len(path) >= max_depth:
+                continue
+            visited = {start} | {e.target for e in path}
             for edge in self._outgoing.get(current, []):
-                if any(e.source == edge.target for e in path):
-                    continue  # avoid simple cycles
+                if allowed is not None and edge.type not in allowed:
+                    continue
+                if edge.target in visited:
+                    continue  # keep paths simple
                 queue.append((edge.target, path + [edge]))
         return results
+
+    def find_causal_paths(
+        self, start: str, goal: str, max_depth: int = 6
+    ) -> list[list[Edge]]:
+        """Paths that follow forward causal (mechanism) edges only.
+
+        Observation bookkeeping (has_image, located_in, consistent_with, ...),
+        OptimusKG associations and backward evidence (indicates) are
+        excluded, so the result is a pure mechanism hypothesis chain. This
+        keeps observation and inference apart, as the README requires.
+        """
+        return self.find_paths(start, goal, max_depth, edge_types=CAUSAL_EDGES)
 
     def describe_path(self, path: list[Edge]) -> str:
         if not path:

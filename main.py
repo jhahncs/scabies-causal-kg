@@ -34,7 +34,15 @@ def run_sample() -> None:
     for path in kg.find_paths("MITE_PROTEASE", "PHENO_PAPULE"):
         print(f"  {kg.describe_path(path)}")
 
-    print("\nPaths from burrow track to clinical form / course stage:")
+    print("\nMechanism-only paths (causal edges only) to visual phenotype:")
+    for start in ("MITE_PROTEASE", "MITE_COMPLEMENT_INHIBITOR"):
+        for path in kg.find_causal_paths(start, "PHENO_PAPULE"):
+            print(f"  {kg.describe_path(path)}")
+
+    print(
+        "\nEvidence/observation paths from burrow track to clinical form / "
+        "course stage (mixes indicates and consistent_with; not a causal chain):"
+    )
     for goal in ("FORM_ORDINARY", "STAGE_ACTIVE"):
         for path in kg.find_paths("B001", goal):
             print(f"  {kg.describe_path(path)}")

@@ -6,8 +6,9 @@
 
 외부 패키지 없이 Python 3.10 이상이면 된다.
 
+저장소 루트에서 실행한다.
+
 ```bash
-cd ~/workspace/research/causal-kg/code
 python3 main.py
 python3 -m unittest discover -s tests -v
 ```
@@ -34,12 +35,15 @@ PanDerm 가중치는 공개돼 있지만 라이선스가 CC-BY-NC-ND 4.0(비상�
 
 ## 현재 구조
 
-- `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier
-- `scabies_kg/graph.py` — 인메모리 지식그래프, 인과 방향 검증, 경로 탐색, JSON 내보내기
+- `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier, 관측·증거·인과 간선 구분
+- `scabies_kg/graph.py` — 인메모리 지식그래프, 인과 방향 검증, 경로 탐색(`find_paths`, 인과 간선만 따르는 `find_causal_paths`), JSON 내보내기
 - `scabies_kg/sample_data.py` — 합성 예시 에피소드 (병원 데이터 아님)
-- `main.py` — Day 1 실행 진입점
-- `tests/test_graph.py` — 기본 테스트
-- `PROGRESS.md` — 매일 진행 기록과 다음 단계
+- `scabies_kg/optimus_kg.py` — OptimusKG 키워드 부분그래프 추출과 커버리지 요약 (Day 2·4)
+- `scabies_kg/panderm.py` — PanDerm 체크포인트 레지스트리, 준비 상태 점검, 이미지 인코딩 래퍼 (Day 3·5)
+- `main.py` — 실행 진입점 (합성 예시, `--optimuskg`, `--panderm-status`)
+- `tests/` — 단위 테스트 (`python3 -m unittest discover -s tests -v`)
+- `requirements-optional.txt` — 선택 의존성 (torch, optimuskg)
+- `PROGRESS.md` — 매일 진행 기록과 다음 단계, `reports/` — 날짜별 보고
 
 ## 원칙
 
