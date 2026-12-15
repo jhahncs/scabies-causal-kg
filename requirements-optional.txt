@@ -1,7 +1,17 @@
-# Optional dependencies for PanDerm image encoding.
-# The core KG code runs with plain Python and does not need these.
-# Exact versions will be pinned after checking the PanDerm repository:
-# https://github.com/SiyuanYan1/PanDerm
-torch
+# Optional dependencies. The core KG code runs with plain Python.
+#
+# PanDerm image encoding (Day 5, checked 2026-12-15 against
+# https://github.com/SiyuanYan1/PanDerm README "Installation"):
+# upstream pins torch 2.4.1 / torchvision 0.19.1 / torchaudio 2.4.1 with
+# the CUDA 11.8 wheel index:
+#   pip install torch==2.4.1 torchvision==0.19.1 torchaudio==2.4.1 \
+#       --index-url https://download.pytorch.org/whl/cu118
+# plus the upstream repo's classification/requirements.txt, a local clone
+# of the upstream repo, and the checkpoint file (CC-BY-NC-ND 4.0, keep
+# weights outside this repository). See scabies_kg/panderm.py.
+torch==2.4.1
+torchvision==0.19.1
 Pillow
+#
+# OptimusKG subgraph extraction (Day 2/4):
 optimuskg

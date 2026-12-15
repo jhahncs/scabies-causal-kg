@@ -5,6 +5,9 @@ Run the synthetic sample:
 
 Extract a scabies subgraph from OptimusKG (requires: pip install optimuskg):
     python3 main.py --optimuskg --keyword scabies
+
+Check PanDerm checkpoint/license readiness (plain Python, no torch):
+    python3 main.py --panderm-status [--variant base] [--checkpoint PATH]
 """
 
 import argparse
@@ -12,6 +15,7 @@ import json
 from pathlib import Path
 
 from scabies_kg import build_sample_graph, inspect_keyword_subgraph
+from scabies_kg.panderm import PanDermConfig, checkpoint_status
 
 
 def run_sample() -> None:
@@ -63,13 +67,34 @@ def run_optimuskg(keywords: list[str]) -> None:
     print(f"Summary: {summary_path}")
 
 
+def run_panderm_status(variant: str, checkpoint: str | None, upstream: str | None) -> None:
+    status = checkpoint_status(
+        PanDermConfig(
+            variant=variant,
+            checkpoint_path=checkpoint,
+            upstream_repo_path=upstream,
+        )
+    )
+    print(json.dumps(status, ensure_ascii=False, indent=2))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--optimuskg", action="store_true", help="Extract from OptimusKG")
     parser.add_argument("--keyword", action="append", default=None)
+    parser.add_argument(
+        "--panderm-status",
+        action="store_true",
+        help="Report PanDerm checkpoint/license readiness (no torch needed)",
+    )
+    parser.add_argument("--variant", default="large", choices=["large", "base"])
+    parser.add_argument("--checkpoint", default=None, help="PanDerm checkpoint path")
+    parser.add_argument("--upstream-repo", default=None, help="Local PanDerm clone path")
     args = parser.parse_args()
 
-    if args.optimuskg:
+    if args.panderm_status:
+        run_panderm_status(args.variant, args.checkpoint, args.upstream_repo)
+    elif args.optimuskg:
         run_optimuskg(args.keyword or ["scabies"])
     else:
         run_sample()

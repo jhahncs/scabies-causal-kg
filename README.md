@@ -22,6 +22,16 @@ OPTIMUSKG_CACHE_DIR=/path/outside/repo python3 main.py --optimuskg --keyword sca
 캐시(약 280MB)는 저장소 밖에 둔다. OptimusKG에는 "scabies" 질병 노드가
 없어서 시드는 표현형 노드 하나만 잡힌다. 자세한 결과는 `PROGRESS.md` Day 4.
 
+PanDerm 체크포인트 준비 상태 확인 (Day 5, torch 불필요):
+
+```bash
+python3 main.py --panderm-status
+```
+
+PanDerm 가중치는 공개돼 있지만 라이선스가 CC-BY-NC-ND 4.0(비상업 학술
+연구 전용)이라 가중치와 상류 코드는 이 저장소에 넣지 않는다. 자세한
+내용은 `reports/2026-12-15-day5.md`.
+
 ## 현재 구조
 
 - `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier

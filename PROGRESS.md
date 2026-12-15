@@ -34,7 +34,14 @@
 - 코드: `inspect_keyword_subgraph()`/`inspect_from_rows()`/`summarize_coverage()` 추가, `main.py --optimuskg`가 시드·언급·부분그래프를 출력하고 `output/optimuskg_summary.json`을 저장한다. `--keyword` 기본값 중복 버그도 고쳤다.
 - 실행: `OPTIMUSKG_CACHE_DIR=<캐시 경로> python3 main.py --optimuskg --keyword scabies` (optimuskg 설치 필요), 테스트 10개 통과.
 
-- Day 5: PanDerm 가중치 공개 여부와 라이선스 확인, 체크포인트 로딩 코드 연결
+## Day 5 — 2026-12-15 (PanDerm 가중치·라이선스 확인, 체크포인트 로딩 연결)
+- 확인 결과: PanDerm 사전학습 가중치는 공개돼 있다. 상류 저장소(https://github.com/SiyuanYan1/PanDerm) README가 Google Drive 링크로 논문 모델 ViT-L/16(`panderm_ll_data6_checkpoint-499.pth`)과 PanDerm_Base ViT-B/16(`panderm_bb_data6_checkpoint-499.pth`)을 제공한다. 별도 신청 절차는 없다.
+- 라이선스: CC-BY-NC-ND 4.0, 출처 표시 조건의 비상업 학술 연구 전용. 따라서 가중치를 이 공개 저장소에 올리거나 재배포하지 않고, 상류 코드를 복사해 넣지 않으며, 파인튜닝한 파생 가중치를 공개하려면 별도 허가가 필요하다. 우리 래퍼 코드는 영향받지 않는다.
+- 상류 사용법 확인(`classification/feature_extraction_and_umap.ipynb`): 상류 클론의 `classification/`에서 `from models import get_encoder`, `args.pretrained_checkpoint` 설정 후 `get_encoder(args, model_name="PanDerm_Large_LP")`, 특징 추출은 `model.forward_features(img_t, is_train=False)`, Large 임베딩은 1024차원.
+- 코드: `scabies_kg/panderm.py`에 체크포인트 레지스트리(large/base, 파일명·상류 모델명·기대 차원), 순수 파이썬 `checkpoint_status()`(가중치/상류 클론 준비 상태와 라이선스 안내), 상류 `get_encoder`에 위임하는 실제 로딩과 `encode()`를 연결했다. Base 임베딩 차원은 실제 체크포인트로 아직 검증하지 않아 `None`으로 뒀다.
+- 실행: `python3 main.py --panderm-status` (torch 없이 준비 상태 JSON 출력), 테스트 14개 통과. 가중치 다운로드와 실제 추론은 하지 않았다(이 환경에 torch/GPU 없음, 가중치는 저장소 밖에 둬야 함).
+- Ahn 결정 필요: 실제 추론을 돌릴 GPU 환경과, Large(1024차원, 논문 모델) vs Base(작고 가벼움) 중 어느 체크포인트를 받을지. CC-BY-NC-ND 조건상 파생 가중치 공개는 제한되므로, 향후 코드/모델 공개 범위도 함께 확인이 필요하다.
+
 - Day 6: OptimusKG 앵커 병합 — 우리 옴 질병 노드를 직접 만들어 `MONDO_0004389 mite infestation`, `HP_6000899` 표현형, 퍼메트린/크로타미톤에 연결하고 합성 이미지 에피소드와 병합 (Day 4 발견 반영)
 - Day 7: CSV 입력 형식 정의 — 병원 메타데이터 명세와 맞춘 표 스키마, 샘플 CSV 읽기
 - Day 8: 굴 자국 기하 표현 — 폴리라인 길이, 굴곡도 계산 함수와 테스트
