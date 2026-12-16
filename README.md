@@ -33,6 +33,19 @@ PanDerm 가중치는 공개돼 있지만 라이선스가 CC-BY-NC-ND 4.0(비상�
 연구 전용)이라 가중치와 상류 코드는 이 저장소에 넣지 않는다. 자세한
 내용은 `reports/2026-12-15-day5.md`.
 
+합성 에피소드 + OptimusKG 앵커 병합 (Day 6, 외부 패키지 불필요):
+
+```bash
+python3 main.py --anchored
+```
+
+OptimusKG에는 "scabies" 질병 노드가 없어서(Day 4), 우리 옴 노드
+(`local:scabies`)를 직접 만들어 `MONDO_0004389 mite infestation`,
+`HP_6000899 Positive skin scabies test`, 퍼메트린(`CHEMBL1525`),
+크로타미톤(`CHEMBL3183440`)에 연결한다. 앵커 간선은 연관/`treated_by`
+기록일 뿐 인과 주장이 아니다. 자세한 내용은
+`reports/2026-12-16-day6.md`.
+
 ## 현재 구조
 
 - `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier, 관측·증거·인과 간선 구분
@@ -40,7 +53,8 @@ PanDerm 가중치는 공개돼 있지만 라이선스가 CC-BY-NC-ND 4.0(비상�
 - `scabies_kg/sample_data.py` — 합성 예시 에피소드 (병원 데이터 아님)
 - `scabies_kg/optimus_kg.py` — OptimusKG 키워드 부분그래프 추출과 커버리지 요약 (Day 2·4)
 - `scabies_kg/panderm.py` — PanDerm 체크포인트 레지스트리, 준비 상태 점검, 이미지 인코딩 래퍼 (Day 3·5)
-- `main.py` — 실행 진입점 (합성 예시, `--optimuskg`, `--panderm-status`)
+- `scabies_kg/anchors.py` — 우리 옴 질병 노드와 OptimusKG 앵커 병합, 멱등 병합 (Day 6)
+- `main.py` — 실행 진입점 (합성 예시, `--anchored`, `--optimuskg`, `--panderm-status`)
 - `tests/` — 단위 테스트 (`python3 -m unittest discover -s tests -v`)
 - `requirements-optional.txt` — 선택 의존성 (torch, optimuskg)
 - `PROGRESS.md` — 매일 진행 기록과 다음 단계, `reports/` — 날짜별 보고

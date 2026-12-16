@@ -42,7 +42,15 @@
 - 실행: `python3 main.py --panderm-status` (torch 없이 준비 상태 JSON 출력), 테스트 14개 통과. 가중치 다운로드와 실제 추론은 하지 않았다(이 환경에 torch/GPU 없음, 가중치는 저장소 밖에 둬야 함).
 - Ahn 결정 필요: 실제 추론을 돌릴 GPU 환경과, Large(1024차원, 논문 모델) vs Base(작고 가벼움) 중 어느 체크포인트를 받을지. CC-BY-NC-ND 조건상 파생 가중치 공개는 제한되므로, 향후 코드/모델 공개 범위도 함께 확인이 필요하다.
 
-- Day 6: OptimusKG 앵커 병합 — 우리 옴 질병 노드를 직접 만들어 `MONDO_0004389 mite infestation`, `HP_6000899` 표현형, 퍼메트린/크로타미톤에 연결하고 합성 이미지 에피소드와 병합 (Day 4 발견 반영)
+## Day 6 — 2026-12-16 (OptimusKG 앵커 병합: 우리 옴 질병 노드)
+- 시작 전 동기화: 원격 main에 2026-12-15 병합된 검토 보완 커밋(`85eca3a`, PR #1)이 로컬보다 앞서 있어, 원격 파일(인과 경로 분리 `find_causal_paths`, PanDerm 기록 수정, `tests/test_review_fixes.py` 등)을 먼저 로컬에 반영한 뒤 그 위에 작업했다. 동기화 후 테스트 25개 통과 확인.
+- `scabies_kg/anchors.py` 추가: 우리 옴 질병 노드 `local:scabies`(ClinicalForm, `optimuskg_present=False`, 온톨로지 ID는 Day 9에서 검증 예정이라 `None`)를 만들고 Day 4에서 확인한 앵커 4개에 연결한다 — `MONDO_0004389 mite infestation`(`is_a_candidate`), `HP_6000899 Positive skin scabies test`(`has_phenotype_test`), `CHEMBL1525 PERMETHRIN`·`CHEMBL3183440 Crotamiton`(`treated_by`). 각 간선에 근거 종류(`evidence_type`)와 주의 메모를 남겼다.
+- 앵커 간선은 전부 연관(`associated_with`)/`treated_by` 기록이며 인과 주장이 아니다. 약물 정의에 scabies가 언급된다는 것은 커버리지 증거일 뿐 효능 주장이 아니고, `HP_6000899`는 로더의 PHE 매핑상 VisualPhenotype이지만 이미지 관측이 아니라 검사 표현형임을 메모로 구분했다.
+- 앵커 노드 ID는 로더 내부 형식(`optimuskg:<label>:<id>`)을 그대로 써서, 나중에 실제 OptimusKG 부분그래프와 병합해도 중복 노드가 생기지 않는다. 병합(`merge_scabies_anchor`)은 멱등하고, 이미 있는 OptimusKG 노드는 덮어쓰지 않고 재사용한다.
+- 합성 에피소드와 병합: `FORM_ORDINARY -clinical_form_of-> local:scabies` 연결을 더해 굴 자국 관측에서 질병 노드와 치료제까지 연관 경로로 닿는다. 병합 결과 노드 18개, 간선 17개, 인과 방향 경고 없음. 메커니즘 전용 경로(`find_causal_paths`)로는 앵커 간선을 따라가지 않음을 테스트로 고정했다.
+- 실행: `python3 main.py --anchored` (외부 패키지 불필요, `output/anchored_graph.json` 내보내기), 테스트 32개 통과 (신규 `tests/test_anchors.py` 7개).
+- Ahn 결정 필요: 새로 생긴 결정 사항은 없다. Day 5의 PanDerm GPU 환경·Large/Base 체크포인트 결정은 여전히 열려 있다.
+
 - Day 7: CSV 입력 형식 정의 — 병원 메타데이터 명세와 맞춘 표 스키마, 샘플 CSV 읽기
 - Day 8: 굴 자국 기하 표현 — 폴리라인 길이, 굴곡도 계산 함수와 테스트
 - Day 9: 온톨로지 매핑 표 — HPO/UBERON/MONDO 용어 매핑 파일 구조

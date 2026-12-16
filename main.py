@@ -8,13 +8,22 @@ Extract a scabies subgraph from OptimusKG (requires: pip install optimuskg):
 
 Check PanDerm checkpoint/license readiness (plain Python, no torch):
     python3 main.py --panderm-status [--variant base] [--checkpoint PATH]
+
+Merge the synthetic episode with the local scabies node anchored to
+OptimusKG (Day 6, plain Python):
+    python3 main.py --anchored
 """
 
 import argparse
 import json
 from pathlib import Path
 
-from scabies_kg import build_sample_graph, inspect_keyword_subgraph
+from scabies_kg import (
+    build_anchored_sample_graph,
+    build_sample_graph,
+    inspect_keyword_subgraph,
+)
+from scabies_kg.anchors import SCABIES_NODE_ID, anchor_node_id
 from scabies_kg.panderm import PanDermConfig, checkpoint_status
 
 
@@ -86,8 +95,49 @@ def run_panderm_status(variant: str, checkpoint: str | None, upstream: str | Non
     print(json.dumps(status, ensure_ascii=False, indent=2))
 
 
+def run_anchored() -> None:
+    kg, summary = build_anchored_sample_graph()
+    print(f"Anchored sample graph: {kg.summary()}")
+    print(f"Local scabies node: {SCABIES_NODE_ID} (not in OptimusKG, Day 4)")
+    print("Anchor edges (associations / treated_by, not causal claims):")
+    for edge in kg.edges:
+        if edge.source == SCABIES_NODE_ID or edge.target == SCABIES_NODE_ID:
+            relation = edge.properties.get("relation", edge.type.value)
+            print(
+                f"  {kg.nodes[edge.source].label} -{relation}-> "
+                f"{kg.nodes[edge.target].label}"
+            )
+
+    warnings = kg.validate_causal_direction()
+    print(
+        "\nCausal-direction check: "
+        + ("OK (no warnings)" if not warnings else f"{len(warnings)} warnings")
+    )
+    for warning in warnings:
+        print(f"  - {warning}")
+
+    permethrin = anchor_node_id("DRG", "CHEMBL1525")
+    print("\nAssociation path from burrow track to permethrin (not causal):")
+    for path in kg.find_paths("B001", permethrin):
+        print(f"  {kg.describe_path(path)}")
+    print(
+        "Mechanism-only paths from scabies node to permethrin: "
+        f"{len(kg.find_causal_paths(SCABIES_NODE_ID, permethrin))} "
+        "(anchor edges are excluded, as intended)"
+    )
+
+    output = kg.to_json(Path(__file__).parent / "output" / "anchored_graph.json")
+    print(f"\nExported: {output}")
+    print(f"Merge summary: {json.dumps(summary, ensure_ascii=False)}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--anchored",
+        action="store_true",
+        help="Synthetic episode + local scabies node anchored to OptimusKG",
+    )
     parser.add_argument("--optimuskg", action="store_true", help="Extract from OptimusKG")
     parser.add_argument("--keyword", action="append", default=None)
     parser.add_argument(
@@ -100,7 +150,9 @@ def main() -> None:
     parser.add_argument("--upstream-repo", default=None, help="Local PanDerm clone path")
     args = parser.parse_args()
 
-    if args.panderm_status:
+    if args.anchored:
+        run_anchored()
+    elif args.panderm_status:
         run_panderm_status(args.variant, args.checkpoint, args.upstream_repo)
     elif args.optimuskg:
         run_optimuskg(args.keyword or ["scabies"])
