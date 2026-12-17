@@ -23,7 +23,6 @@
 - 가중치/임베딩 파일을 `.gitignore`에 추가, `requirements-optional.txt` 분리
 - 이 환경에는 torch/GPU가 없어 실제 추론은 가중치와 라이선스 확인 후 GPU 환경에서 연결 예정
 
-## 다음 단계 후보 (하루에 하나씩)
 ## Day 4 — 2026-12-14 (실제 OptimusKG 로드, 옴 커버리지 확인)
 - `optimuskg` 클라이언트(1.0.0)를 별도 venv에 설치하고 실제 OptimusKG LCC를 받았다: 노드 191,737개, 간선 21,833,630개 (데이터셋 v3.2, 캐시는 저장소 밖 `~/workspace/research/causal-kg/data-cache/optimuskg`, GitHub에 올리지 않음).
 - 발견 1: Harvard Dataverse가 클라이언트 기본 User-Agent(`python-requests`)에 HTTP 403을 반환한다. 설명형 User-Agent를 보내면 성공하므로, 다운로드 구간에만 헤더를 패치하는 `_dataverse_user_agent()`를 로더에 추가했다.
@@ -51,7 +50,16 @@
 - 실행: `python3 main.py --anchored` (외부 패키지 불필요, `output/anchored_graph.json` 내보내기), 테스트 32개 통과 (신규 `tests/test_anchors.py` 7개).
 - Ahn 결정 필요: 새로 생긴 결정 사항은 없다. Day 5의 PanDerm GPU 환경·Large/Base 체크포인트 결정은 여전히 열려 있다.
 
-- Day 7: CSV 입력 형식 정의 — 병원 메타데이터 명세와 맞춘 표 스키마, 샘플 CSV 읽기
+## Day 7 — 2026-12-17 (CSV 입력 형식 정의)
+- 시작 전 확인: 원격 main head(`9f229ce`, Day 6)가 동기화 기록과 일치하고, 새 Claude PR·이슈는 없었다(PR #1만, 병합 완료; 열린 이슈 0개). Claude 제안 백로그 1번(PROGRESS "다음 단계 후보" 제목 위치)을 오늘 정리했다. 나머지 백로그(2~8번)는 오늘 단계와 직접 닿지 않아 그대로 둔다.
+- `scabies_kg/csv_input.py` 추가: 병원 메타데이터 명세가 아직 확정되지 않아, 설계 문서(`image-kg-design.md`) 기준으로 우리가 요청할 표 형식을 먼저 정의했다 — `episodes`/`images`/`burrow_tracks`/`lesions`/`treatments` 5개 표, ID 외래키 검증.
+- 비식별 원칙을 코드로 강제: 시간은 `*_day_offset`(첫 기록일=0) 상대 일수만 허용하고, `patient_name`·`birth_date`·`captured_date` 같은 식별자/절대 날짜 컬럼이 있으면 로드 전체를 거부한다. 모르는 컬럼, 중복 ID, 끊긴 외래키, enum·범위(confidence/quality 0~1, itch 0~10) 오류도 한 번에 모아 보고한다. `file_name`은 basename만 허용하고 이미지 파일 자체는 저장소 밖에 둔다.
+- 굴 자국 행에 `length_mm`/`length_px`/`scale_unknown` 정합성 검사와 중심선 `polyline_xy`("x,y;x,y") 파싱을 넣었다(Day 8 기하 계산의 입력).
+- 로딩은 관측 층만 만든다: Episode–ClinicalImage–BurrowTrack/Lesion–BodySite와 기록된 임상형/경과/치료 라벨(`evidence_type=recorded_label`)까지만 연결하고, 인과·`indicates` 간선은 추론하지 않는다.
+- 합성 예시 `examples/synthetic_csv/`(에피소드 2, 이미지 3, 굴 3, 병변 3, 치료 2; 병원 데이터 아님) 추가. 실행: `python3 main.py --csv-dir examples/synthetic_csv` → 노드 19개, 간선 18개, 인과 방향 경고 없음, `output/csv_graph.json` 내보내기. 테스트 39개 통과 (신규 `tests/test_csv_input.py` 7개).
+- Ahn 결정 필요: 새로 생긴 결정은 없다. 병원 메타데이터 명세가 오면 이 스키마와 대조해 조정하면 된다. Day 5의 PanDerm GPU 환경·Large/Base 결정은 여전히 열려 있다.
+
+## 다음 단계 후보 (하루에 하나씩)
 - Day 8: 굴 자국 기하 표현 — 폴리라인 길이, 굴곡도 계산 함수와 테스트
 - Day 9: 온톨로지 매핑 표 — HPO/UBERON/MONDO 용어 매핑 파일 구조
 - Day 10: 메타패스 추출 — 후보 인과쌍에 대한 경로 후보 순위화 초안

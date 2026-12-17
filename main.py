@@ -12,6 +12,10 @@ Check PanDerm checkpoint/license readiness (plain Python, no torch):
 Merge the synthetic episode with the local scabies node anchored to
 OptimusKG (Day 6, plain Python):
     python3 main.py --anchored
+
+Load hospital-metadata CSV tables (Day 7, synthetic example; observation
+layer only, identifiers/absolute dates rejected):
+    python3 main.py --csv-dir examples/synthetic_csv
 """
 
 import argparse
@@ -24,6 +28,7 @@ from scabies_kg import (
     inspect_keyword_subgraph,
 )
 from scabies_kg.anchors import SCABIES_NODE_ID, anchor_node_id
+from scabies_kg.csv_input import CsvValidationError, load_csv_dir
 from scabies_kg.panderm import PanDermConfig, checkpoint_status
 
 
@@ -131,6 +136,26 @@ def run_anchored() -> None:
     print(f"Merge summary: {json.dumps(summary, ensure_ascii=False)}")
 
 
+def run_csv(csv_dir: str) -> None:
+    try:
+        kg, summary = load_csv_dir(csv_dir)
+    except CsvValidationError as exc:
+        print(f"CSV validation failed ({len(exc.errors)} problems):")
+        for error in exc.errors:
+            print(f"  - {error}")
+        raise SystemExit(1) from exc
+    print(f"CSV graph from {csv_dir}: {kg.summary()}")
+    print(f"Rows: {json.dumps(summary['rows'], ensure_ascii=False)}")
+    print("Observation layer only: no causal/indicates edges inferred.")
+    warnings = kg.validate_causal_direction()
+    print(
+        "Causal-direction check: "
+        + ("OK (no warnings)" if not warnings else f"{len(warnings)} warnings")
+    )
+    output = kg.to_json(Path(__file__).parent / "output" / "csv_graph.json")
+    print(f"Exported: {output}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -148,9 +173,15 @@ def main() -> None:
     parser.add_argument("--variant", default="large", choices=["large", "base"])
     parser.add_argument("--checkpoint", default=None, help="PanDerm checkpoint path")
     parser.add_argument("--upstream-repo", default=None, help="Local PanDerm clone path")
+    parser.add_argument(
+        "--csv-dir", default=None,
+        help="Directory with episodes/images/burrow_tracks/lesions/treatments CSVs",
+    )
     args = parser.parse_args()
 
-    if args.anchored:
+    if args.csv_dir:
+        run_csv(args.csv_dir)
+    elif args.anchored:
         run_anchored()
     elif args.panderm_status:
         run_panderm_status(args.variant, args.checkpoint, args.upstream_repo)

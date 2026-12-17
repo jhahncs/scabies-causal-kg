@@ -1,0 +1,3 @@
+episode_id,age_group,sex,immune_status,clinical_form,course_stage
+SYN_E001,adult,female,competent,ordinary,active
+SYN_E002,older_adult,male,suppressed,crusted,crusted

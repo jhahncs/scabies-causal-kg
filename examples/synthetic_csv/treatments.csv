@@ -1,0 +1,3 @@
+treatment_id,episode_id,drug,applied_day_offset,itch_score,new_burrow,secondary_infection
+SYN_T001,SYN_E001,permethrin,0,3,false,false
+SYN_T002,SYN_E002,permethrin,0,8,true,true

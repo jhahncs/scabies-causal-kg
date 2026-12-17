@@ -46,6 +46,17 @@ OptimusKG에는 "scabies" 질병 노드가 없어서(Day 4), 우리 옴 노드
 기록일 뿐 인과 주장이 아니다. 자세한 내용은
 `reports/2026-12-16-day6.md`.
 
+병원 메타데이터 CSV 입력 (Day 7, 합성 예시):
+
+```bash
+python3 main.py --csv-dir examples/synthetic_csv
+```
+
+`episodes`/`images`/`burrow_tracks`/`lesions`/`treatments` 5개 표를
+검증해 관측 층 그래프를 만든다. 시간은 `*_day_offset` 상대 일수만
+허용하고 환자 식별자·절대 날짜 컬럼은 거부한다. 자세한 내용은
+`reports/2026-12-17-day7.md`.
+
 ## 현재 구조
 
 - `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier, 관측·증거·인과 간선 구분
@@ -54,7 +65,9 @@ OptimusKG에는 "scabies" 질병 노드가 없어서(Day 4), 우리 옴 노드
 - `scabies_kg/optimus_kg.py` — OptimusKG 키워드 부분그래프 추출과 커버리지 요약 (Day 2·4)
 - `scabies_kg/panderm.py` — PanDerm 체크포인트 레지스트리, 준비 상태 점검, 이미지 인코딩 래퍼 (Day 3·5)
 - `scabies_kg/anchors.py` — 우리 옴 질병 노드와 OptimusKG 앵커 병합, 멱등 병합 (Day 6)
-- `main.py` — 실행 진입점 (합성 예시, `--anchored`, `--optimuskg`, `--panderm-status`)
+- `scabies_kg/csv_input.py` — 병원 메타데이터 CSV 표 스키마·검증, 관측 층 그래프 구축 (Day 7)
+- `examples/synthetic_csv/` — 합성 CSV 예시 (병원 데이터 아님)
+- `main.py` — 실행 진입점 (합성 예시, `--anchored`, `--csv-dir`, `--optimuskg`, `--panderm-status`)
 - `tests/` — 단위 테스트 (`python3 -m unittest discover -s tests -v`)
 - `requirements-optional.txt` — 선택 의존성 (torch, optimuskg)
 - `PROGRESS.md` — 매일 진행 기록과 다음 단계, `reports/` — 날짜별 보고

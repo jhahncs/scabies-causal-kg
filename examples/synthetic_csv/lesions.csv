@@ -1,0 +1,4 @@
+lesion_id,image_id,lesion_type,size_mm,count
+SYN_L001,SYN_I001,papule,3.0,5
+SYN_L002,SYN_I001,excoriation,,3
+SYN_L003,SYN_I003,crust,12.0,20

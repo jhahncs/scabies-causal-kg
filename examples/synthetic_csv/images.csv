@@ -1,0 +1,4 @@
+image_id,episode_id,file_name,modality,body_site,captured_day_offset,quality_score
+SYN_I001,SYN_E001,syn_i001.jpg,dermoscopy,interdigital space,0,0.9
+SYN_I002,SYN_E001,syn_i002.jpg,dermoscopy,interdigital space,14,0.85
+SYN_I003,SYN_E002,syn_i003.jpg,clinical_photo,back,0,0.7

@@ -1,0 +1,4 @@
+burrow_id,image_id,length_mm,length_px,scale_unknown,shape,endpoint_visible,confidence,polyline_xy,annotator
+SYN_B001,SYN_I001,7.0,140,false,serpiginous,true,0.82,"10,20;30,35;55,30;80,50",expert
+SYN_B002,SYN_I001,,95,true,linear,false,0.6,"15,80;60,85;110,82",model
+SYN_B003,SYN_I003,,210,true,curved,false,0.55,,expert_corrected_model
