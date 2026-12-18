@@ -24,6 +24,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
+from .burrow_geometry import burrow_geometry, compare_recorded_length
 from .graph import KnowledgeGraph
 from .schema import Edge, EdgeType, Node, NodeType
 
@@ -293,6 +294,18 @@ def build_graph_from_tables(tables: dict[str, list[dict]]) -> KnowledgeGraph:
                  if row.get(k) is not None}
         if row.get("polyline_xy"):
             props["polyline_xy"] = [list(p) for p in row["polyline_xy"]]
+            # Day 8: measured geometry, kept separate from the recorded
+            # length fields so a mismatch stays visible (see summary).
+            geom = burrow_geometry(row["polyline_xy"])
+            props.update({
+                "computed_length_px": geom.length_px,
+                "chord_px": geom.chord_px,
+                "tortuosity": geom.tortuosity,
+                "bbox_width_px": geom.bbox_width_px,
+                "bbox_height_px": geom.bbox_height_px,
+                "mean_turn_angle_deg": geom.mean_turn_angle_deg,
+                "max_turn_angle_deg": geom.max_turn_angle_deg,
+            })
         kg.add_node(Node(row["burrow_id"], NodeType.BURROW_TRACK,
                          f"Burrow track {row['burrow_id']}", props))
         kg.add_edge(Edge(row["image_id"], row["burrow_id"], EdgeType.CONTAINS))
@@ -321,7 +334,17 @@ def build_graph_from_tables(tables: dict[str, list[dict]]) -> KnowledgeGraph:
 def load_csv_dir(csv_dir: str | Path) -> tuple[KnowledgeGraph, dict]:
     tables = read_tables(csv_dir)
     kg = build_graph_from_tables(tables)
+    geometry = []
+    for row in tables["burrow_tracks"]:
+        if not row.get("polyline_xy"):
+            continue
+        geom = burrow_geometry(row["polyline_xy"])
+        entry = {"burrow_id": row["burrow_id"], **geom.to_dict()}
+        entry.update(compare_recorded_length(
+            geom.length_px, row.get("length_px")))
+        geometry.append(entry)
     summary = {
+        "burrow_geometry": geometry,
         "rows": {table: len(rows) for table, rows in tables.items()},
         "nodes": len(kg.nodes),
         "edges": len(kg.edges),

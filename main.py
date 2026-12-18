@@ -147,6 +147,25 @@ def run_csv(csv_dir: str) -> None:
     print(f"CSV graph from {csv_dir}: {kg.summary()}")
     print(f"Rows: {json.dumps(summary['rows'], ensure_ascii=False)}")
     print("Observation layer only: no causal/indicates edges inferred.")
+    print("Burrow geometry (Day 8, measured from polyline_xy; "
+          "recorded length kept separate):")
+    for entry in summary["burrow_geometry"]:
+        tort = entry["tortuosity"]
+        ratio = entry["ratio"]
+        print(
+            f"  {entry['burrow_id']}: length={entry['length_px']:.1f}px "
+            f"chord={entry['chord_px']:.1f}px "
+            f"tortuosity={tort:.3f}" if tort is not None else
+            f"  {entry['burrow_id']}: length={entry['length_px']:.1f}px "
+            f"chord={entry['chord_px']:.1f}px tortuosity=n/a (closed)",
+            end="",
+        )
+        if ratio is not None:
+            flag = "ok" if entry["within_tolerance"] else "MISMATCH >10%"
+            print(f" recorded={entry['recorded_length_px']:.1f}px "
+                  f"ratio={ratio:.3f} ({flag})")
+        else:
+            print(" recorded=n/a")
     warnings = kg.validate_causal_direction()
     print(
         "Causal-direction check: "

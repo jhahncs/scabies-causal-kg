@@ -57,6 +57,8 @@ python3 main.py --csv-dir examples/synthetic_csv
 허용하고 환자 식별자·절대 날짜 컬럼은 거부한다. 자세한 내용은
 `reports/2026-12-17-day7.md`.
 
+굴 자국 기하 (Day 8): 같은 `--csv-dir` 실행이 `polyline_xy`에서 호 길이·현·굴곡도(tortuosity)를 계산해 기록된 길이와 비교한다. mm 환산은 배율이 주어질 때만 한다. 자세한 내용은 `reports/2026-12-18-day8.md`.
+
 ## 현재 구조
 
 - `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier, 관측·증거·인과 간선 구분
@@ -66,6 +68,7 @@ python3 main.py --csv-dir examples/synthetic_csv
 - `scabies_kg/panderm.py` — PanDerm 체크포인트 레지스트리, 준비 상태 점검, 이미지 인코딩 래퍼 (Day 3·5)
 - `scabies_kg/anchors.py` — 우리 옴 질병 노드와 OptimusKG 앵커 병합, 멱등 병합 (Day 6)
 - `scabies_kg/csv_input.py` — 병원 메타데이터 CSV 표 스키마·검증, 관측 층 그래프 구축 (Day 7)
+- `scabies_kg/burrow_geometry.py` — 굴 중심선 폴리라인 기하: 호 길이, 굴곡도, 전환 각도, 기록 길이 대조 (Day 8)
 - `examples/synthetic_csv/` — 합성 CSV 예시 (병원 데이터 아님)
 - `main.py` — 실행 진입점 (합성 예시, `--anchored`, `--csv-dir`, `--optimuskg`, `--panderm-status`)
 - `tests/` — 단위 테스트 (`python3 -m unittest discover -s tests -v`)
