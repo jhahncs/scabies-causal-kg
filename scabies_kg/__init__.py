@@ -4,6 +4,7 @@ from .anchors import build_anchored_sample_graph, merge_scabies_anchor
 from .burrow_geometry import BurrowGeometry, burrow_geometry, polyline_length
 from .csv_input import CsvValidationError, load_csv_dir
 from .graph import KnowledgeGraph
+from .metapath import Metapath, rank_candidate_paths, summarize_metapaths
 from .ontology_mapping import apply_mappings, load_ontology_mappings, summarize_mappings
 from .optimus_kg import extract_keyword_subgraph, find_seed_nodes, inspect_keyword_subgraph
 from .sample_data import build_sample_graph
@@ -15,6 +16,7 @@ __all__ = [
     "Edge",
     "EdgeType",
     "KnowledgeGraph",
+    "Metapath",
     "Node",
     "NodeType",
     "apply_mappings",
@@ -28,5 +30,7 @@ __all__ = [
     "load_ontology_mappings",
     "merge_scabies_anchor",
     "polyline_length",
+    "rank_candidate_paths",
     "summarize_mappings",
+    "summarize_metapaths",
 ]

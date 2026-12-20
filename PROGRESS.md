@@ -76,9 +76,15 @@
 - 실행: `python3 main.py --ontology-map` → 앵커 그래프 2개 노드에 ID 적용, `local:scabies`는 ID 없이 유지. 테스트 53개 통과 (신규 7개).
 - Ahn 결정 필요: 새로 생긴 결정은 없다. candidate 11개의 실제 ID 조회는 별도 단계로 나눈다.
 
+## Day 10 — 2026-12-20 (메타패스 추출과 후보 경로 순위화)
+- 시작 전 동기화: 보류됐던 Day 9 스냅샷을 먼저 푸시했다(원격 main `1930f4b`). 첫 시도는 서비스 재시작으로 중단, head 확인 후 한 번 재시도해 성공. 새 Claude PR·이슈 없음(PR #1만, 병합 완료; 열린 이슈 0개). 백로그 2~8번은 오늘 단계와 직접 닿지 않아 반영하지 않음(5번 노드 타입 제약은 메타패스 패턴 고정 시 함께 다룰 항목).
+- `scabies_kg/metapath.py` 추가: 메타패스(노드 타입–간선 타입 패턴) 검증, 후보 인과쌍 기전 경로 순위화. 점수 = 간선 근거 강도 평균(literature 1.0, transcriptome_candidate 0.6, candidate 0.4, 근거 없음은 중립 0.5 + 개수 표시) × 방향 일관성(tier 역행 없는 단계 비율). 동점은 짧은 경로 우선.
+- 관측·연관(`associated_with`)·증거(`indicates`) 간선은 메타패스에 넣을 수 없어 거부한다. `exclude_direct`로 직접 간선 경로를 빼고 매개 경로만 볼 수 있다(직접 간선 제거 절제 대비). 점수는 검증 우선순위 초안일 뿐 인과 판정이 아니다.
+- 실행: `python3 main.py --metapath` → protease 경로 0.700, complement inhibitor 경로 1.000, IL17A 경로 0.550(근거 없는 간선 1개 표시), 굴 자국 B001은 기전 경로 0개. 테스트 60개 통과 (신규 7개).
+- Ahn 결정 필요: Day 11 순서 — candidate 온톨로지 ID 실제 조회(OLS) vs PanDerm Large 실제 추론(GPU 서버).
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 10: 메타패스 추출 — 후보 인과쌍에 대한 경로 후보 순위화 초안
-- 이후 후보: candidate 온톨로지 ID 실제 조회(OLS), PanDerm Large 체크포인트 실제 추론(GPU 서버)
+- Day 11: candidate 온톨로지 ID 실제 조회(OLS) 또는 PanDerm Large 체크포인트 실제 추론(GPU 서버) — Ahn 결정 대기
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.
@@ -88,4 +94,4 @@
 - 2026-12-17 Ahn 확인: GPU 서버에 A100 80GB 2장 장착. PanDerm Large 추론·파인튜닝 환경으로 사용 가능.
 - Day 8 푸시는 완료됐다: 원격 main `6becf03`(2026-12-18), 동기화 기록 갱신됨. (승인 시간 초과 메모는 Day 9에 정리)
 
-- Day 9 푸시 상태(2026-12-19): push-files가 세 번 모두 서비스 재시작으로 중단돼 원격 main은 아직 Day 8 커밋 `6becf03`이다. 로컬 코드·보고 완성, 테스트 53개 통과. 다음 실행은 새 단계 전에 Day 9 스냅샷(경로 목록 `~/workspace/research/causal-kg/.day9-paths`) 푸시부터 재시도하고, 승인 후 동기화 기록을 갱신할 것.
+- Day 9 푸시는 2026-12-20에 완료됐다: 원격 main `1930f4b`, 동기화 기록 갱신됨.

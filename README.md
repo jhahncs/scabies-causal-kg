@@ -70,6 +70,19 @@ python3 main.py --ontology-map
 ID를 지어내지 않는다(옴 자체의 MONDO ID 포함). verified만 그래프에
 적용된다. 자세한 내용은 `reports/2026-12-19-day9.md`.
 
+메타패스 추출·후보 경로 순위화 (Day 10, 외부 패키지 불필요):
+
+```bash
+python3 main.py --metapath
+```
+
+후보 인과쌍 (X, Y)에 대해 기전 간선만 따르는 경로를 메타패스
+(노드 타입–간선 타입 패턴)로 묶고, 간선 근거 강도 평균 × 온톨로지
+방향 일관성으로 순위화한다. 관측·연관(`associated_with`)·증거
+(`indicates`) 간선은 메타패스에 들어갈 수 없다. 점수는 검증 우선순위
+초안일 뿐 인과 판정이 아니다. 자세한 내용은
+`reports/2026-12-20-day10.md`.
+
 ## 현재 구조
 
 - `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier, 관측·증거·인과 간선 구분
@@ -81,6 +94,7 @@ ID를 지어내지 않는다(옴 자체의 MONDO ID 포함). verified만 그래�
 - `scabies_kg/csv_input.py` — 병원 메타데이터 CSV 표 스키마·검증, 관측 층 그래프 구축 (Day 7)
 - `scabies_kg/burrow_geometry.py` — 굴 중심선 폴리라인 기하: 호 길이, 굴곡도, 전환 각도, 기록 길이 대조 (Day 8)
 - `scabies_kg/ontology_mapping.py` + `mappings/ontology_mappings.csv` — HPO/UBERON/MONDO 매핑 표 검증·요약·적용, verified만 적용 (Day 9)
+- `scabies_kg/metapath.py` — 메타패스 패턴, 후보 인과쌍 경로 순위화(근거 강도 × 방향 일관성), 직접 간선 제외 옵션 (Day 10)
 - `examples/synthetic_csv/` — 합성 CSV 예시 (병원 데이터 아님)
 - `main.py` — 실행 진입점 (합성 예시, `--anchored`, `--csv-dir`, `--optimuskg`, `--panderm-status`)
 - `tests/` — 단위 테스트 (`python3 -m unittest discover -s tests -v`)

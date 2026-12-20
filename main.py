@@ -20,6 +20,10 @@ layer only, identifiers/absolute dates rejected):
 Show the HPO/UBERON/MONDO ontology mapping table (Day 9; only verified
 rows are applied to the anchored sample graph):
     python3 main.py --ontology-map
+
+Rank metapath explanations for candidate causal pairs (Day 10; mechanism
+edges only, score is a draft ranking, not a causal verdict):
+    python3 main.py --metapath
 """
 
 import argparse
@@ -33,6 +37,7 @@ from scabies_kg import (
 )
 from scabies_kg.anchors import SCABIES_NODE_ID, anchor_node_id
 from scabies_kg.csv_input import CsvValidationError, load_csv_dir
+from scabies_kg.metapath import rank_candidate_paths, summarize_metapaths
 from scabies_kg.ontology_mapping import (
     OntologyMappingError,
     apply_mappings,
@@ -204,6 +209,33 @@ def run_ontology_map(path: str | None) -> None:
     print("Candidate/unmapped rows are listed for lookup, never applied.")
 
 
+def run_metapath() -> None:
+    kg = build_sample_graph()
+    print("Metapath ranking on the synthetic graph (Day 10).")
+    print("Score = mean edge evidence x direction consistency; "
+          "a ranking draft, not a causal verdict.")
+    pairs = [
+        ("MITE_PROTEASE", "PHENO_PAPULE"),
+        ("MITE_COMPLEMENT_INHIBITOR", "PHENO_PAPULE"),
+        ("IL17A", "PHENO_PAPULE"),
+        ("B001", "PHENO_PAPULE"),
+    ]
+    for source, target in pairs:
+        ranked = rank_candidate_paths(kg, source, target)
+        print(f"\n{source} -> {target}: {len(ranked)} mechanism path(s)")
+        for entry in ranked:
+            labels = " -> ".join(kg.nodes[n].label for n in entry.node_ids)
+            print(f"  score={entry.score:.3f} "
+                  f"(evidence={entry.mean_evidence:.2f}, "
+                  f"direction={entry.direction_consistency:.2f}, "
+                  f"missing_evidence={entry.missing_evidence_edges}) {labels}")
+            print(f"    metapath: {entry.metapath.describe()}")
+        for row in summarize_metapaths(ranked):
+            print(f"  summary: {row}")
+    print("\nB001 has no mechanism path: indicates/consistent_with are "
+          "evidence, not causal steps.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -226,12 +258,18 @@ def main() -> None:
         help="Directory with episodes/images/burrow_tracks/lesions/treatments CSVs",
     )
     parser.add_argument(
+        "--metapath", action="store_true",
+        help="Rank metapath explanations for candidate causal pairs (Day 10)",
+    )
+    parser.add_argument(
         "--ontology-map", nargs="?", const="", default=None,
         help="Show HPO/UBERON/MONDO mapping table (optional CSV path)",
     )
     args = parser.parse_args()
 
-    if args.ontology_map is not None:
+    if args.metapath:
+        run_metapath()
+    elif args.ontology_map is not None:
         run_ontology_map(args.ontology_map or None)
     elif args.csv_dir:
         run_csv(args.csv_dir)
