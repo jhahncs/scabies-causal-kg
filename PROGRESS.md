@@ -69,9 +69,16 @@
 - 실행: `python3 main.py --csv-dir examples/synthetic_csv` → SYN_B001 길이 82.5px·굴곡도 1.083, SYN_B002 길이 95.4px·굴곡도 1.004, 둘 다 기록값과 10% 이내. 테스트 46개 통과 (신규 `tests/test_burrow_geometry.py` 7개).
 - Ahn 결정 필요: 새로 생긴 결정은 없다. 병원 주석이 오면 폴리라인 좌표계(원본/축소)와 배율 기준자 유무를 명세에서 확인할 항목으로 남긴다.
 
+## Day 9 — 2026-12-19 (온톨로지 매핑 표)
+- 시작 전 확인: 원격 main head(`6becf03`, Day 8)가 동기화 기록과 일치하고, 새 Claude PR·이슈는 없었다(PR #1만, 병합 완료; 열린 이슈 0개). 아래 Day 8 푸시 메모는 실제로는 푸시가 완료된 상태라 정리했다. Claude 제안 백로그 2~8번은 오늘 단계와 직접 닿지 않아 그대로 둔다.
+- `mappings/ontology_mappings.csv` 추가: 로컬 용어 16개(MONDO 4·HP 8·UBERON 4) 매핑 표. 출처를 확인한 5개만 `verified`(`MONDO:0004389`, `HP:6000899`, `HP:0000989 Pruritus`, `UBERON:0000014 skin`, `UBERON:0002398 hand`), 나머지 11개는 `candidate`로 ID를 지어내지 않았다. 옴 자체의 MONDO ID는 여전히 미검증이라 비워 뒀다(Day 4 결과 유지).
+- `scabies_kg/ontology_mapping.py`: 표 검증(CURIE·접두사·중복·verified 출처 필수), 요약(커버리지 0.312, 조회 필요 목록), `apply_mappings`(verified만 적용, 기존 ID 덮어쓰지 않음). 매핑은 의미 고정 기록일 뿐 인과 간선을 만들지 않는다.
+- 실행: `python3 main.py --ontology-map` → 앵커 그래프 2개 노드에 ID 적용, `local:scabies`는 ID 없이 유지. 테스트 53개 통과 (신규 7개).
+- Ahn 결정 필요: 새로 생긴 결정은 없다. candidate 11개의 실제 ID 조회는 별도 단계로 나눈다.
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 9: 온톨로지 매핑 표 — HPO/UBERON/MONDO 용어 매핑 파일 구조
 - Day 10: 메타패스 추출 — 후보 인과쌍에 대한 경로 후보 순위화 초안
+- 이후 후보: candidate 온톨로지 ID 실제 조회(OLS), PanDerm Large 체크포인트 실제 추론(GPU 서버)
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.
@@ -79,4 +86,6 @@
 - OptimusKG 데이터 파일(`data/`, 클라이언트 캐시)은 GitHub에 올리지 않는다.
 
 - 2026-12-17 Ahn 확인: GPU 서버에 A100 80GB 2장 장착. PanDerm Large 추론·파인튜닝 환경으로 사용 가능.
-- Day 8 푸시 상태(2026-12-18): GitHub push-files 승인 카드가 시간 초과돼 원격 main은 아직 Day 7 커밋 `5498fd2`다. 로컬 코드·보고는 완성됐고 테스트 46개 통과. 다음 실행은 새 단계 전에 Day 8 스냅샷(경로 목록 `~/workspace/research/causal-kg/.day8-paths.json`) 푸시부터 재시도하고, 승인 후 동기화 기록을 갱신할 것.
+- Day 8 푸시는 완료됐다: 원격 main `6becf03`(2026-12-18), 동기화 기록 갱신됨. (승인 시간 초과 메모는 Day 9에 정리)
+
+- Day 9 푸시 상태(2026-12-19): push-files가 세 번 모두 서비스 재시작으로 중단돼 원격 main은 아직 Day 8 커밋 `6becf03`이다. 로컬 코드·보고 완성, 테스트 53개 통과. 다음 실행은 새 단계 전에 Day 9 스냅샷(경로 목록 `~/workspace/research/causal-kg/.day9-paths`) 푸시부터 재시도하고, 승인 후 동기화 기록을 갱신할 것.

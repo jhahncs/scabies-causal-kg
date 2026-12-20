@@ -1,0 +1,17 @@
+local_term,node_type,ontology,ontology_id,ontology_label,mapping_relation,status,source,note
+scabies,ClinicalForm,MONDO,,,exact,candidate,Day 4 OptimusKG check (2026-12-14),No scabies disease node in OptimusKG; MONDO id still to verify against MONDO itself - do not invent
+mite infestation,ClinicalForm,MONDO,MONDO:0004389,mite infestation,broad,verified,OptimusKG Day 4 (2026-12-14),Parent candidate anchor for local:scabies
+ordinary scabies,ClinicalForm,MONDO,,,narrow,candidate,,Clinical form; check whether MONDO distinguishes it from scabies
+crusted scabies,ClinicalForm,MONDO,,,narrow,candidate,,Clinical form; check MONDO subclass / synonym
+positive skin scabies test,VisualPhenotype,HP,HP:6000899,Positive skin scabies test,exact,verified,OptimusKG Day 4 (2026-12-14),Test phenotype not an image observation
+pruritus,VisualPhenotype,HP,HP:0000989,Pruritus,exact,verified,HPO term lookup 2026-12-19,Itch symptom; recorded label not image-derived
+papule,VisualPhenotype,HP,,,exact,candidate,,Lesion type from CSV schema; HPO id to verify
+nodule,VisualPhenotype,HP,,,exact,candidate,,Lesion type from CSV schema; HPO id to verify
+crust,VisualPhenotype,HP,,,exact,candidate,,Lesion type from CSV schema; HPO id to verify
+excoriation,VisualPhenotype,HP,,,exact,candidate,,Lesion type from CSV schema; HPO id to verify
+vesicle,VisualPhenotype,HP,,,exact,candidate,,Lesion type from CSV schema; HPO id to verify
+burrow track,BurrowTrack,HP,,,related,candidate,,Check whether HPO has a burrow term at all; may stay local
+skin,BodySite,UBERON,UBERON:0000014,skin,exact,verified,UBERON term lookup 2026-12-19,Generic site when nothing narrower is recorded
+hand,BodySite,UBERON,UBERON:0002398,hand,exact,verified,UBERON term lookup 2026-12-19,
+interdigital space,BodySite,UBERON,UBERON:0003533,manual digit skin,broad,candidate,UBERON term lookup 2026-12-19,Proposed broader term (finger skin); exact interdigital term to verify - not applied until verified
+back,BodySite,UBERON,,,exact,candidate,,Body site from synthetic CSV; UBERON id to verify

@@ -16,6 +16,10 @@ OptimusKG (Day 6, plain Python):
 Load hospital-metadata CSV tables (Day 7, synthetic example; observation
 layer only, identifiers/absolute dates rejected):
     python3 main.py --csv-dir examples/synthetic_csv
+
+Show the HPO/UBERON/MONDO ontology mapping table (Day 9; only verified
+rows are applied to the anchored sample graph):
+    python3 main.py --ontology-map
 """
 
 import argparse
@@ -29,6 +33,12 @@ from scabies_kg import (
 )
 from scabies_kg.anchors import SCABIES_NODE_ID, anchor_node_id
 from scabies_kg.csv_input import CsvValidationError, load_csv_dir
+from scabies_kg.ontology_mapping import (
+    OntologyMappingError,
+    apply_mappings,
+    load_ontology_mappings,
+    summarize_mappings,
+)
 from scabies_kg.panderm import PanDermConfig, checkpoint_status
 
 
@@ -174,6 +184,25 @@ def run_csv(csv_dir: str) -> None:
     output = kg.to_json(Path(__file__).parent / "output" / "csv_graph.json")
     print(f"Exported: {output}")
 
+def run_ontology_map(path: str | None) -> None:
+    try:
+        mappings = load_ontology_mappings(path) if path else load_ontology_mappings()
+    except OntologyMappingError as exc:
+        print(f"Ontology mapping validation failed ({len(exc.errors)} problems):")
+        for error in exc.errors:
+            print(f"  - {error}")
+        raise SystemExit(1) from exc
+    summary = summarize_mappings(mappings)
+    print(f"Ontology mappings: {json.dumps(summary, ensure_ascii=False)}")
+    for m in mappings:
+        oid = m.ontology_id or "(no id yet)"
+        print(f"  [{m.status}] {m.local_term} ({m.node_type}) "
+              f"-{m.mapping_relation}-> {oid} {m.ontology_label}".rstrip())
+    kg, _ = build_anchored_sample_graph()
+    result = apply_mappings(kg, mappings)
+    print(f"Applied to anchored sample graph (verified only): {result['applied']}")
+    print("Candidate/unmapped rows are listed for lookup, never applied.")
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -196,9 +225,15 @@ def main() -> None:
         "--csv-dir", default=None,
         help="Directory with episodes/images/burrow_tracks/lesions/treatments CSVs",
     )
+    parser.add_argument(
+        "--ontology-map", nargs="?", const="", default=None,
+        help="Show HPO/UBERON/MONDO mapping table (optional CSV path)",
+    )
     args = parser.parse_args()
 
-    if args.csv_dir:
+    if args.ontology_map is not None:
+        run_ontology_map(args.ontology_map or None)
+    elif args.csv_dir:
         run_csv(args.csv_dir)
     elif args.anchored:
         run_anchored()

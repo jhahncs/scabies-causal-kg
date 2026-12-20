@@ -59,6 +59,17 @@ python3 main.py --csv-dir examples/synthetic_csv
 
 굴 자국 기하 (Day 8): 같은 `--csv-dir` 실행이 `polyline_xy`에서 호 길이·현·굴곡도(tortuosity)를 계산해 기록된 길이와 비교한다. mm 환산은 배율이 주어질 때만 한다. 자세한 내용은 `reports/2026-12-18-day8.md`.
 
+온톨로지 매핑 표 (Day 9, 외부 패키지 불필요):
+
+```bash
+python3 main.py --ontology-map
+```
+
+`mappings/ontology_mappings.csv`의 로컬 용어 16개를 HPO/UBERON/MONDO에
+매핑한다. 출처를 확인한 행만 `verified`이고, 나머지는 `candidate`로
+ID를 지어내지 않는다(옴 자체의 MONDO ID 포함). verified만 그래프에
+적용된다. 자세한 내용은 `reports/2026-12-19-day9.md`.
+
 ## 현재 구조
 
 - `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier, 관측·증거·인과 간선 구분
@@ -69,6 +80,7 @@ python3 main.py --csv-dir examples/synthetic_csv
 - `scabies_kg/anchors.py` — 우리 옴 질병 노드와 OptimusKG 앵커 병합, 멱등 병합 (Day 6)
 - `scabies_kg/csv_input.py` — 병원 메타데이터 CSV 표 스키마·검증, 관측 층 그래프 구축 (Day 7)
 - `scabies_kg/burrow_geometry.py` — 굴 중심선 폴리라인 기하: 호 길이, 굴곡도, 전환 각도, 기록 길이 대조 (Day 8)
+- `scabies_kg/ontology_mapping.py` + `mappings/ontology_mappings.csv` — HPO/UBERON/MONDO 매핑 표 검증·요약·적용, verified만 적용 (Day 9)
 - `examples/synthetic_csv/` — 합성 CSV 예시 (병원 데이터 아님)
 - `main.py` — 실행 진입점 (합성 예시, `--anchored`, `--csv-dir`, `--optimuskg`, `--panderm-status`)
 - `tests/` — 단위 테스트 (`python3 -m unittest discover -s tests -v`)
