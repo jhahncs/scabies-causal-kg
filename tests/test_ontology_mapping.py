@@ -31,12 +31,15 @@ class TestOntologyMapping(unittest.TestCase):
         summary = summarize_mappings(mappings)
         self.assertEqual(summary["total"], len(mappings))
         self.assertGreater(summary["by_status"]["verified"], 0)
-        self.assertIn("scabies", summary["needs_lookup"])
+        self.assertNotIn("scabies", summary["needs_lookup"])  # verified Day 11 via OLS
+        self.assertIn("crusted scabies", summary["needs_lookup"])
 
-    def test_scabies_has_no_invented_mondo_id(self):
+    def test_scabies_mondo_id_verified_via_ols(self):
+        # Day 11: EBI OLS exact-label match in MONDO (defining ontology).
         mappings = {m.local_term: m for m in load_ontology_mappings()}
-        self.assertEqual(mappings["scabies"].status, "candidate")
-        self.assertEqual(mappings["scabies"].ontology_id, "")
+        self.assertEqual(mappings["scabies"].status, "verified")
+        self.assertEqual(mappings["scabies"].ontology_id, "MONDO:0004525")
+        self.assertIn("OLS", mappings["scabies"].source)
         self.assertEqual(
             mappings["mite infestation"].ontology_id, "MONDO:0004389"
         )
@@ -67,16 +70,18 @@ class TestOntologyMapping(unittest.TestCase):
     def test_apply_only_verified_and_never_overwrite(self):
         kg, _ = build_anchored_sample_graph()
         result = apply_mappings(kg, load_ontology_mappings())
-        # mite infestation + positive skin scabies test anchors match.
-        self.assertEqual(len(result["applied"]), 2)
+        # mite infestation, positive skin scabies test, interdigital
+        # space site, and local:scabies (MONDO:0004525 since Day 11).
+        self.assertEqual(len(result["applied"]), 4)
         mite = kg.nodes["optimuskg:DIS:MONDO_0004389"]
         self.assertEqual(mite.properties["ontology_id"], "MONDO:0004389")
-        # local:scabies stays without an ontology id (candidate only).
-        self.assertFalse(kg.nodes["local:scabies"].properties["ontology_id"])
+        self.assertEqual(
+            kg.nodes["local:scabies"].properties["ontology_id"], "MONDO:0004525"
+        )
         # Second application overwrites nothing.
         again = apply_mappings(kg, load_ontology_mappings())
         self.assertEqual(again["applied"], [])
-        self.assertEqual(len(again["skipped_existing"]), 2)
+        self.assertEqual(len(again["skipped_existing"]), 4)
 
     def test_apply_respects_node_type(self):
         kg = KnowledgeGraph()

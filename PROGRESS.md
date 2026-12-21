@@ -83,8 +83,16 @@
 - 실행: `python3 main.py --metapath` → protease 경로 0.700, complement inhibitor 경로 1.000, IL17A 경로 0.550(근거 없는 간선 1개 표시), 굴 자국 B001은 기전 경로 0개. 테스트 60개 통과 (신규 7개).
 - Ahn 결정 필요: Day 11 순서 — candidate 온톨로지 ID 실제 조회(OLS) vs PanDerm Large 실제 추론(GPU 서버).
 
+## Day 11 — 2026-12-21 (candidate 온톨로지 ID 실제 조회, EBI OLS)
+- 시작 전 확인: 원격 main head(`ff8a65a`, Day 10)가 동기화 기록과 일치하고, 새 Claude PR·이슈는 없었다(PR #1만, 병합 완료; 열린 이슈 0개). 백로그 2~8번은 오늘 단계와 직접 닿지 않아 그대로 둔다. Day 10의 두 후보 중 이 환경에서 실행 가능한 OLS 조회를 먼저 하고, PanDerm Large 추론은 GPU 서버 준비가 필요해 다음 후보로 남겼다.
+- `scabies_kg/ols_lookup.py` 추가: EBI OLS4 검색 API(표준 라이브러리만)로 candidate 11개를 조회해 exact label / exact synonym / no exact match로 분류. OLS `exact=true`는 토큰 일치라 라벨 일치를 로컬에서 재검증하고, 복사본(`is_defining_ontology=false`)은 제외한다.
+- exact label 3건만 verified 승격: `scabies`→MONDO:0004525(OptimusKG에는 없지만 MONDO에는 있다; `local:scabies`에 `local_term`을 붙여 실제 적용), `papule`→HP:0200034, `interdigital space`→UBERON:0036252(기존 broad 제안 대체). 커버리지 5/16→8/16(0.500), 앵커 그래프 적용 2→4개 노드.
+- `back`은 UBERON:0001137 dorsum의 동의어 일치뿐이라 candidate 유지(범위 판단 필요). 나머지 7개(ordinary/crusted scabies, nodule, crust, excoriation, vesicle, burrow track)는 exact 일치가 없어 candidate 유지, 조회 사실을 기록. ID를 지어내지 않았다.
+- 실행: `python3 main.py --ols-lookup`(네트워크), `python3 main.py --ontology-map`. 테스트 68개 통과 (신규 8개).
+- Ahn 결정 필요: `back`→dorsum 동의어 매핑 verified 여부, Day 12 순서(PanDerm 실제 추론 vs candidate 수동 검토).
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 11: candidate 온톨로지 ID 실제 조회(OLS) 또는 PanDerm Large 체크포인트 실제 추론(GPU 서버) — Ahn 결정 대기
+- Day 12: PanDerm Large 체크포인트 실제 추론(GPU 서버) 또는 candidate 7개 수동 검토 — Ahn 결정 대기
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.

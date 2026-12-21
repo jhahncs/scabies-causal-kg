@@ -129,7 +129,8 @@ def merge_scabies_anchor(kg: KnowledgeGraph) -> dict[str, Any]:
         {
             "provenance": "local_anchor_day6",
             "optimuskg_present": False,
-            "ontology_id": None,  # verify in the Day 9 mapping table
+            "ontology_id": None,  # filled by verified mapping (MONDO:0004525, Day 11 OLS)
+            "local_term": "scabies",
             "note": (
                 "OptimusKG has no disease node named scabies (Day 4), "
                 "so this project defines its own and anchors it."

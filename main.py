@@ -24,6 +24,10 @@ rows are applied to the anchored sample graph):
 Rank metapath explanations for candidate causal pairs (Day 10; mechanism
 edges only, score is a draft ranking, not a causal verdict):
     python3 main.py --metapath
+
+Look up candidate ontology ids in EBI OLS (Day 11; network, stdlib only;
+only exact label matches in the home ontology may be promoted):
+    python3 main.py --ols-lookup
 """
 
 import argparse
@@ -38,6 +42,7 @@ from scabies_kg import (
 from scabies_kg.anchors import SCABIES_NODE_ID, anchor_node_id
 from scabies_kg.csv_input import CsvValidationError, load_csv_dir
 from scabies_kg.metapath import rank_candidate_paths, summarize_metapaths
+from scabies_kg.ols_lookup import lookup_candidates, summarize_lookup
 from scabies_kg.ontology_mapping import (
     OntologyMappingError,
     apply_mappings,
@@ -236,6 +241,20 @@ def run_metapath() -> None:
           "evidence, not causal steps.")
 
 
+def run_ols_lookup() -> None:
+    mappings = load_ontology_mappings()
+    results = lookup_candidates(mappings)
+    for r in results:
+        detail = f"{r.ontology_id} {r.ontology_label}".strip()
+        print(f"  [{r.classification}] {r.local_term} ({r.ontology})"
+              + (f" -> {detail}" if detail else ""))
+        for neighbour in r.neighbours:
+            print(f"      neighbour: {neighbour}")
+    print(json.dumps(summarize_lookup(results), ensure_ascii=False, indent=2))
+    print("Exact-label matches may be promoted to verified in the CSV;")
+    print("synonym matches and neighbours stay candidate pending review.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -262,12 +281,18 @@ def main() -> None:
         help="Rank metapath explanations for candidate causal pairs (Day 10)",
     )
     parser.add_argument(
+        "--ols-lookup", action="store_true",
+        help="Look up candidate ontology ids in EBI OLS (Day 11, network)",
+    )
+    parser.add_argument(
         "--ontology-map", nargs="?", const="", default=None,
         help="Show HPO/UBERON/MONDO mapping table (optional CSV path)",
     )
     args = parser.parse_args()
 
-    if args.metapath:
+    if args.ols_lookup:
+        run_ols_lookup()
+    elif args.metapath:
         run_metapath()
     elif args.ontology_map is not None:
         run_ontology_map(args.ontology_map or None)

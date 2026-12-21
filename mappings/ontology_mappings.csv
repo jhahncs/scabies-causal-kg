@@ -1,17 +1,17 @@
 local_term,node_type,ontology,ontology_id,ontology_label,mapping_relation,status,source,note
-scabies,ClinicalForm,MONDO,,,exact,candidate,Day 4 OptimusKG check (2026-12-14),No scabies disease node in OptimusKG; MONDO id still to verify against MONDO itself - do not invent
+scabies,ClinicalForm,MONDO,MONDO:0004525,scabies,exact,verified,"EBI OLS lookup 2026-12-21 (exact label, defining ontology)",MONDO has a scabies term even though OptimusKG (Day 4) has no scabies disease node; local:scabies can now carry this id
 mite infestation,ClinicalForm,MONDO,MONDO:0004389,mite infestation,broad,verified,OptimusKG Day 4 (2026-12-14),Parent candidate anchor for local:scabies
-ordinary scabies,ClinicalForm,MONDO,,,narrow,candidate,,Clinical form; check whether MONDO distinguishes it from scabies
-crusted scabies,ClinicalForm,MONDO,,,narrow,candidate,,Clinical form; check MONDO subclass / synonym
+ordinary scabies,ClinicalForm,MONDO,,,narrow,candidate,EBI OLS lookup 2026-12-21 (no exact label/synonym match),Clinical form; check whether MONDO distinguishes it from scabies OLS exact-token search found no exact label or synonym in the home ontology; stays candidate.
+crusted scabies,ClinicalForm,MONDO,,,narrow,candidate,EBI OLS lookup 2026-12-21 (no exact label/synonym match),Clinical form; check MONDO subclass / synonym OLS exact-token search found no exact label or synonym in the home ontology; stays candidate.
 positive skin scabies test,VisualPhenotype,HP,HP:6000899,Positive skin scabies test,exact,verified,OptimusKG Day 4 (2026-12-14),Test phenotype not an image observation
 pruritus,VisualPhenotype,HP,HP:0000989,Pruritus,exact,verified,HPO term lookup 2026-12-19,Itch symptom; recorded label not image-derived
-papule,VisualPhenotype,HP,,,exact,candidate,,Lesion type from CSV schema; HPO id to verify
-nodule,VisualPhenotype,HP,,,exact,candidate,,Lesion type from CSV schema; HPO id to verify
-crust,VisualPhenotype,HP,,,exact,candidate,,Lesion type from CSV schema; HPO id to verify
-excoriation,VisualPhenotype,HP,,,exact,candidate,,Lesion type from CSV schema; HPO id to verify
-vesicle,VisualPhenotype,HP,,,exact,candidate,,Lesion type from CSV schema; HPO id to verify
-burrow track,BurrowTrack,HP,,,related,candidate,,Check whether HPO has a burrow term at all; may stay local
+papule,VisualPhenotype,HP,HP:0200034,Papule,exact,verified,"EBI OLS lookup 2026-12-21 (exact label, defining ontology)",Lesion type from CSV schema
+nodule,VisualPhenotype,HP,,,exact,candidate,EBI OLS lookup 2026-12-21 (no exact label/synonym match),Lesion type from CSV schema; HPO id to verify OLS exact-token search found no exact label or synonym in the home ontology; stays candidate.
+crust,VisualPhenotype,HP,,,exact,candidate,EBI OLS lookup 2026-12-21 (no exact label/synonym match),Lesion type from CSV schema; HPO id to verify OLS exact-token search found no exact label or synonym in the home ontology; stays candidate.
+excoriation,VisualPhenotype,HP,,,exact,candidate,EBI OLS lookup 2026-12-21 (no exact label/synonym match),Lesion type from CSV schema; HPO id to verify OLS exact-token search found no exact label or synonym in the home ontology; stays candidate.
+vesicle,VisualPhenotype,HP,,,exact,candidate,EBI OLS lookup 2026-12-21 (no exact label/synonym match),Lesion type from CSV schema; HPO id to verify OLS exact-token search found no exact label or synonym in the home ontology; stays candidate.
+burrow track,BurrowTrack,HP,,,related,candidate,EBI OLS lookup 2026-12-21 (no exact label/synonym match),Check whether HPO has a burrow term at all; may stay local OLS exact-token search found no exact label or synonym in the home ontology; stays candidate.
 skin,BodySite,UBERON,UBERON:0000014,skin,exact,verified,UBERON term lookup 2026-12-19,Generic site when nothing narrower is recorded
 hand,BodySite,UBERON,UBERON:0002398,hand,exact,verified,UBERON term lookup 2026-12-19,
-interdigital space,BodySite,UBERON,UBERON:0003533,manual digit skin,broad,candidate,UBERON term lookup 2026-12-19,Proposed broader term (finger skin); exact interdigital term to verify - not applied until verified
-back,BodySite,UBERON,,,exact,candidate,,Body site from synthetic CSV; UBERON id to verify
+interdigital space,BodySite,UBERON,UBERON:0036252,interdigital space,exact,verified,"EBI OLS lookup 2026-12-21 (exact label, defining ontology)",Exact term exists; replaces earlier broader proposal UBERON:0003533 manual digit skin
+back,BodySite,UBERON,UBERON:0001137,dorsum,exact,candidate,EBI OLS lookup 2026-12-21 (exact synonym only),Back is a synonym of dorsum in UBERON; relation/scope needs human decision before verifying

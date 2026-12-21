@@ -67,7 +67,8 @@ python3 main.py --ontology-map
 
 `mappings/ontology_mappings.csv`의 로컬 용어 16개를 HPO/UBERON/MONDO에
 매핑한다. 출처를 확인한 행만 `verified`이고, 나머지는 `candidate`로
-ID를 지어내지 않는다(옴 자체의 MONDO ID 포함). verified만 그래프에
+ID를 지어내지 않는다. Day 11 OLS 조회로 옴 자체는 MONDO:0004525로
+verified 됐다. verified만 그래프에
 적용된다. 자세한 내용은 `reports/2026-12-19-day9.md`.
 
 메타패스 추출·후보 경로 순위화 (Day 10, 외부 패키지 불필요):
@@ -83,6 +84,17 @@ python3 main.py --metapath
 초안일 뿐 인과 판정이 아니다. 자세한 내용은
 `reports/2026-12-20-day10.md`.
 
+candidate 온톨로지 ID 조회 (Day 11, 네트워크 필요, 표준 라이브러리만):
+
+```bash
+python3 main.py --ols-lookup
+```
+
+EBI OLS에서 candidate 행을 조회해 exact label / exact synonym /
+no exact match로 분류한다. exact label만 `verified` 승격 대상이고,
+동의어 일치와 이웃 용어는 사람이 판단한다. 자세한 내용은
+`reports/2026-12-21-day11.md`.
+
 ## 현재 구조
 
 - `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier, 관측·증거·인과 간선 구분
@@ -95,6 +107,7 @@ python3 main.py --metapath
 - `scabies_kg/burrow_geometry.py` — 굴 중심선 폴리라인 기하: 호 길이, 굴곡도, 전환 각도, 기록 길이 대조 (Day 8)
 - `scabies_kg/ontology_mapping.py` + `mappings/ontology_mappings.csv` — HPO/UBERON/MONDO 매핑 표 검증·요약·적용, verified만 적용 (Day 9)
 - `scabies_kg/metapath.py` — 메타패스 패턴, 후보 인과쌍 경로 순위화(근거 강도 × 방향 일관성), 직접 간선 제외 옵션 (Day 10)
+- `scabies_kg/ols_lookup.py` — EBI OLS candidate ID 조회·분류, exact label만 승격 (Day 11)
 - `examples/synthetic_csv/` — 합성 CSV 예시 (병원 데이터 아님)
 - `main.py` — 실행 진입점 (합성 예시, `--anchored`, `--csv-dir`, `--optimuskg`, `--panderm-status`)
 - `tests/` — 단위 테스트 (`python3 -m unittest discover -s tests -v`)
