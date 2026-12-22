@@ -14,4 +14,4 @@ burrow track,BurrowTrack,HP,HP:6000960,Serpiginous burrow,narrow,verified,EBI OL
 skin,BodySite,UBERON,UBERON:0000014,skin,exact,verified,UBERON term lookup 2026-12-19,Generic site when nothing narrower is recorded
 hand,BodySite,UBERON,UBERON:0002398,hand,exact,verified,UBERON term lookup 2026-12-19,
 interdigital space,BodySite,UBERON,UBERON:0036252,interdigital space,exact,verified,"EBI OLS lookup 2026-12-21 (exact label, defining ontology)",Exact term exists; replaces earlier broader proposal UBERON:0003533 manual digit skin
-back,BodySite,UBERON,UBERON:0001137,dorsum,exact,candidate,EBI OLS lookup 2026-12-21 (exact synonym only),Back and 'back of body proper' are synonyms of UBERON:0001137 dorsum (rechecked 2026-12-23); relation/scope still needs Ahn decision before verifying
+back,BodySite,UBERON,UBERON:0001137,dorsum,exact,verified,"EBI OLS lookup 2026-12-21 (exact synonym); Ahn decision 2026-12-23","Back and 'back of body proper' are exact synonyms of UBERON:0001137 dorsum (rechecked 2026-12-23); Ahn approved verifying the synonym mapping 2026-12-23"

@@ -106,6 +106,7 @@
 - 승격 안 함(사유를 표에 기록): `ordinary scabies`는 MONDO 하위 분류 없음(scabies+로컬 라벨 유지), `excoriation`은 HPO 병변 용어 없음(HP:0012166 Skin-picking은 행동이라 사용 금지), `back`은 동의어 일치뿐이라 Ahn 결정 대기로 candidate 유지.
 - 코드: `ols_lookup.REVIEWED_VARIANTS`/`lookup_reviewed_variants()` 추가, `python3 main.py --ols-review`로 변형 용어 exact 일치를 재확인(5건 OK). 테스트 79개 통과 (신규 5개).
 - Ahn 결정 필요: `back`→UBERON:0001137 verified 여부, GPU 서버 접근 방식(정책·sudo) 확정 시 PanDerm 실제 추론.
+- 2026-12-23 Ahn 결정: `back`→UBERON:0001137 dorsum verified 승격(동의어 매핑 승인). 커버리지 13/16→14/16(0.875), candidate는 ordinary scabies·excoriation 2건만 남음.
 
 ## 다음 단계 후보 (하루에 하나씩)
 - Day 14: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증, 접근 방식 확정 시) 또는 Claude 백로그 5번 간선 타입별 노드 타입 소프트 검사

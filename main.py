@@ -320,7 +320,8 @@ def run_ols_review() -> None:
               f"(variant {variant!r}, table status {row.status})")
         print(f"      {why}")
     print("Remaining candidates stay unpromoted: ordinary scabies (no MONDO "
-          "subclass), excoriation (no HPO lesion term), back (Ahn decision).")
+          "subclass), excoriation (no HPO lesion term). back verified "
+          "2026-12-23 by Ahn decision (exact synonym of dorsum).")
 
 
 def main() -> None:

@@ -35,18 +35,18 @@ class ReviewedVariantsTest(unittest.TestCase):
 
     def test_coverage_after_review(self):
         summary = summarize_mappings(self.mappings)
-        self.assertEqual(summary["by_status"], {"verified": 13, "candidate": 3})
-        self.assertEqual(summary["verified_coverage"], 0.812)
+        self.assertEqual(summary["by_status"], {"verified": 14, "candidate": 2})
+        self.assertEqual(summary["verified_coverage"], 0.875)
         self.assertEqual(
             summary["needs_lookup"],
-            ["ordinary scabies", "excoriation", "back"],
+            ["ordinary scabies", "excoriation"],
         )
 
     def test_unpromoted_rows_carry_no_invented_id(self):
         for term in ("ordinary scabies", "excoriation"):
             self.assertEqual(self.by_term[term].ontology_id, "", term)
-        # back keeps its proposed id but stays candidate pending Ahn.
-        self.assertEqual(self.by_term["back"].status, "candidate")
+        # back: synonym mapping verified by Ahn decision 2026-12-23.
+        self.assertEqual(self.by_term["back"].status, "verified")
         self.assertEqual(self.by_term["back"].ontology_id, "UBERON:0001137")
 
     def test_lookup_reviewed_variants_exact_label(self):
