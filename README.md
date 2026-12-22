@@ -95,13 +95,24 @@ no exact match로 분류한다. exact label만 `verified` 승격 대상이고,
 동의어 일치와 이웃 용어는 사람이 판단한다. 자세한 내용은
 `reports/2026-12-21-day11.md`.
 
+PanDerm Large 추론 연결 (Day 12, GPU 머신에서 실행):
+
+```bash
+python3 main.py --panderm-preflight --checkpoint PATH --upstream-repo PATH
+python3 main.py --panderm-encode IMAGE --checkpoint PATH --upstream-repo PATH --embedding-out output/embeddings/IMAGE.json
+```
+
+사전점검은 torch/CUDA/체크포인트/상류 클론 중 빠진 것을 이름으로 알려준다.
+원본 임베딩 벡터는 KG 밖 JSON 파일로 저장하고 KG에는 메타데이터만 남긴다.
+자세한 내용은 `reports/2026-12-22-day12.md`.
+
 ## 현재 구조
 
 - `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier, 관측·증거·인과 간선 구분
 - `scabies_kg/graph.py` — 인메모리 지식그래프, 인과 방향 검증, 경로 탐색(`find_paths`, 인과 간선만 따르는 `find_causal_paths`), JSON 내보내기
 - `scabies_kg/sample_data.py` — 합성 예시 에피소드 (병원 데이터 아님)
 - `scabies_kg/optimus_kg.py` — OptimusKG 키워드 부분그래프 추출과 커버리지 요약 (Day 2·4)
-- `scabies_kg/panderm.py` — PanDerm 체크포인트 레지스트리, 준비 상태 점검, 이미지 인코딩 래퍼 (Day 3·5)
+- `scabies_kg/panderm.py` — PanDerm 체크포인트 레지스트리, 준비 상태·추론 사전점검, 이미지 인코딩과 임베딩 저장 (Day 3·5·12)
 - `scabies_kg/anchors.py` — 우리 옴 질병 노드와 OptimusKG 앵커 병합, 멱등 병합 (Day 6)
 - `scabies_kg/csv_input.py` — 병원 메타데이터 CSV 표 스키마·검증, 관측 층 그래프 구축 (Day 7)
 - `scabies_kg/burrow_geometry.py` — 굴 중심선 폴리라인 기하: 호 길이, 굴곡도, 전환 각도, 기록 길이 대조 (Day 8)

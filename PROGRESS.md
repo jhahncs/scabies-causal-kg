@@ -91,8 +91,16 @@
 - 실행: `python3 main.py --ols-lookup`(네트워크), `python3 main.py --ontology-map`. 테스트 68개 통과 (신규 8개).
 - Ahn 결정 필요: `back`→dorsum 동의어 매핑 verified 여부, Day 12 순서(PanDerm 실제 추론 vs candidate 수동 검토).
 
+## Day 12 — 2026-12-22 (PanDerm Large 추론 연결)
+- 시작 전 확인: 원격 main head(`29e478c`, Day 11)가 동기화 기록과 일치하고, 새 Claude PR·이슈는 없었다(PR #1만, 병합 완료; 열린 이슈 0개). Ahn 결정(2026-12-21)대로 PanDerm Large 추론 연결을 오늘 단계로 했다. Claude 백로그 6번(임베딩 저장 형식·위치)과 7번(forward_features 출력 형태)이 오늘 단계와 직접 닿아 함께 다뤘고, 나머지 2~5·8번은 그대로 둔다.
+- 정직한 한계: 이 실행 환경에는 torch·GPU·체크포인트·상류 클론이 없어 실제 Large 추론은 여기서 돌리지 못했다. 대신 GPU 서버(A100 80GB 2장)에서 바로 실행되는 연결을 완성하고, 막힌 지점을 이름으로 드러내는 사전점검을 넣었다. 실제 추론 1회(합성/공개 이미지)는 GPU 서버에서 체크포인트를 받은 뒤 확인해야 한다.
+- `scabies_kg/panderm.py`: `inference_preflight()`(torch/Pillow/CUDA/체크포인트/상류 클론을 따로 점검, blocker 목록 반환), `pool_features()`(풀링 벡터 `[1024]`/`[1,1024]`와 토큰 시퀀스 `[1,tokens,1024]`→CLS 토큰을 모두 처리하고 사용한 pooling을 기록에 남김 — 백로그 7번, 실제 형태는 GPU 첫 실행에서 pooling 값으로 확인), `save_embedding()`/`load_embedding()`(원본 벡터는 KG 밖 JSON 파일로, 출처 헤더 포함 — 백로그 6번; 임상 이미지 임베딩은 파생 임상 데이터라 저장소 밖에 둠), `encode_with_vector()`(인코딩+선택 저장, `storage_path` 채움).
+- 실행: `python3 main.py --panderm-preflight` → 이 환경에서는 blocker 3개(torch 없음, 체크포인트 없음, 상류 클론 없음)를 출력. `python3 main.py --panderm-encode IMAGE --checkpoint PATH --upstream-repo PATH --embedding-out output/embeddings/IMAGE.json`는 준비 안 됐으면 blocker를 출력하고 종료 코드 2, GPU 서버에서 준비되면 1024차원·L2 norm·pooling을 출력한다.
+- 테스트 74개 통과 (신규 `tests/test_panderm_inference.py` 6개: pooling 형태, preflight blocker, 임베딩 JSON 왕복, 가짜 상류로 encode+저장).
+- Ahn 결정 필요: GPU 서버에서 체크포인트(`panderm_ll_data6_checkpoint-499.pth`, CC-BY-NC-ND 4.0, 저장소 밖 보관)와 상류 클론을 준비해 합성/공개 이미지로 첫 추론을 돌릴지, 아니면 서버 접속 정보를 주면 다음 단계에서 직접 확인할지. `back`→UBERON:0001137 verified 여부는 여전히 미결.
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 12: PanDerm Large 체크포인트 실제 추론(GPU 서버) 또는 candidate 7개 수동 검토 — Ahn 결정 대기
+- Day 13: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증) 또는 candidate 온톨로지 수동 검토 — Ahn 결정 대기
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.
@@ -103,3 +111,5 @@
 - Day 8 푸시는 완료됐다: 원격 main `6becf03`(2026-12-18), 동기화 기록 갱신됨. (승인 시간 초과 메모는 Day 9에 정리)
 
 - Day 9 푸시는 2026-12-20에 완료됐다: 원격 main `1930f4b`, 동기화 기록 갱신됨.
+
+- 2026-12-21 Ahn 결정: Day 12는 PanDerm Large 추론 연결. (back→UBERON:0001137 verified 여부는 미결)

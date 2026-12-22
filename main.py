@@ -28,6 +28,12 @@ edges only, score is a draft ranking, not a causal verdict):
 Look up candidate ontology ids in EBI OLS (Day 11; network, stdlib only;
 only exact label matches in the home ontology may be promoted):
     python3 main.py --ols-lookup
+
+PanDerm Large inference (Day 12; GPU machine with torch, checkpoint and
+upstream clone outside this repo; preflight names each missing piece):
+    python3 main.py --panderm-preflight --checkpoint PATH --upstream-repo PATH
+    python3 main.py --panderm-encode IMAGE --checkpoint PATH \
+        --upstream-repo PATH --embedding-out output/embeddings/IMAGE.json
 """
 
 import argparse
@@ -49,7 +55,12 @@ from scabies_kg.ontology_mapping import (
     load_ontology_mappings,
     summarize_mappings,
 )
-from scabies_kg.panderm import PanDermConfig, checkpoint_status
+from scabies_kg.panderm import (
+    PanDermConfig,
+    PanDermEncoder,
+    checkpoint_status,
+    inference_preflight,
+)
 
 
 def run_sample() -> None:
@@ -118,6 +129,38 @@ def run_panderm_status(variant: str, checkpoint: str | None, upstream: str | Non
         )
     )
     print(json.dumps(status, ensure_ascii=False, indent=2))
+
+
+def run_panderm_preflight(variant, checkpoint, upstream, device) -> None:
+    report = inference_preflight(PanDermConfig(
+        variant=variant, checkpoint_path=checkpoint,
+        upstream_repo_path=upstream, device=device))
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    if report["ready_for_inference"]:
+        print("Ready: run --panderm-encode on a synthetic/public image first.")
+    else:
+        print("Not ready for inference; blockers:")
+        for blocker in report["blockers"]:
+            print(f"  - {blocker}")
+
+
+def run_panderm_encode(image, variant, checkpoint, upstream, device, embedding_out) -> None:
+    config = PanDermConfig(variant=variant, checkpoint_path=checkpoint,
+                           upstream_repo_path=upstream, device=device)
+    report = inference_preflight(config)
+    if not report["ready_for_inference"]:
+        print("PanDerm inference not ready; blockers:")
+        for blocker in report["blockers"]:
+            print(f"  - {blocker}")
+        raise SystemExit(2)
+    record, _vector = PanDermEncoder(config).encode_with_vector(
+        image, embedding_out=embedding_out)
+    print(json.dumps({
+        "image_id": record.image_id, "model_name": record.model_name,
+        "dimension": record.dimension, "l2_norm": record.l2_norm,
+        "pooling": record.pooling, "storage_path": record.storage_path,
+    }, ensure_ascii=False, indent=2))
+    print("Raw vector stays outside the KG; attach only this metadata.")
 
 
 def run_anchored() -> None:
@@ -280,6 +323,13 @@ def main() -> None:
         "--metapath", action="store_true",
         help="Rank metapath explanations for candidate causal pairs (Day 10)",
     )
+    parser.add_argument("--panderm-preflight", action="store_true",
+                        help="Check torch/CUDA/checkpoint/upstream readiness (Day 12)")
+    parser.add_argument("--panderm-encode", default=None, metavar="IMAGE",
+                        help="Encode one image with PanDerm Large (Day 12, GPU machine)")
+    parser.add_argument("--device", default="cuda", help="cuda or cpu")
+    parser.add_argument("--embedding-out", default=None,
+                        help="Save raw embedding JSON here (outside repo/KG)")
     parser.add_argument(
         "--ols-lookup", action="store_true",
         help="Look up candidate ontology ids in EBI OLS (Day 11, network)",
@@ -290,7 +340,13 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    if args.ols_lookup:
+    if args.panderm_encode:
+        run_panderm_encode(args.panderm_encode, args.variant, args.checkpoint,
+                           args.upstream_repo, args.device, args.embedding_out)
+    elif args.panderm_preflight:
+        run_panderm_preflight(args.variant, args.checkpoint,
+                              args.upstream_repo, args.device)
+    elif args.ols_lookup:
         run_ols_lookup()
     elif args.metapath:
         run_metapath()

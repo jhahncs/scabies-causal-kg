@@ -10,5 +10,6 @@
 - [Day 9 — 2026-12-19 온톨로지 매핑 표 (HPO/UBERON/MONDO)](2026-12-19-day9.md)
 - [Day 10 — 2026-12-20 메타패스 추출과 후보 경로 순위화](2026-12-20-day10.md)
 - [Day 11 — 2026-12-21 candidate 온톨로지 ID 실제 조회 (EBI OLS)](2026-12-21-day11.md)
+- [Day 12 — 2026-12-22 PanDerm Large 추론 연결](2026-12-22-day12.md)
 
 Day 1–3(2026-12-13) 보고는 `PROGRESS.md`에 기록돼 있다: Day 1 스키마와 합성 예시, Day 2 OptimusKG 로더(Ahn 정정 반영), Day 3 PanDerm 인터페이스.

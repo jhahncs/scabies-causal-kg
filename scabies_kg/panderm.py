@@ -41,6 +41,8 @@ Design rules:
 
 from __future__ import annotations
 
+import importlib.util
+import json
 import math
 import sys
 from dataclasses import dataclass
@@ -123,6 +125,7 @@ class EmbeddingRecord:
     dimension: int
     l2_norm: float
     storage_path: str | None = None
+    pooling: str = "pooled_vector"  # how forward_features output was reduced
 
 
 def checkpoint_status(config: PanDermConfig | None = None) -> dict:
@@ -165,6 +168,123 @@ def checkpoint_status(config: PanDermConfig | None = None) -> dict:
         "ready_for_torch_load": exists and upstream_ready,
         "notes": notes,
     }
+
+
+def inference_preflight(config: PanDermConfig | None = None) -> dict:
+    """Plain-Python check of everything real inference needs (Day 12).
+
+    Reports each requirement separately so a GPU-server run fails with a
+    named blocker instead of a stack trace. Torch/CUDA are probed without
+    importing torch into the core process when it is absent.
+    """
+    config = config or PanDermConfig()
+    status = checkpoint_status(config)
+    torch_spec = importlib.util.find_spec("torch")
+    pil_spec = importlib.util.find_spec("PIL")
+    cuda_available = None
+    torch_version = None
+    if torch_spec is not None:
+        try:
+            import torch
+            torch_version = torch.__version__
+            cuda_available = bool(torch.cuda.is_available())
+        except Exception:  # broken install: report, do not crash preflight
+            cuda_available = False
+    checks = {
+        "torch_installed": torch_spec is not None,
+        "torch_version": torch_version,
+        "pillow_installed": pil_spec is not None,
+        "cuda_available": cuda_available,
+        "device_requested": config.device,
+        "checkpoint_exists": status["checkpoint_exists"],
+        "upstream_ready": status["upstream_ready"],
+    }
+    blockers = []
+    if not checks["torch_installed"]:
+        blockers.append("torch not installed (requirements-optional.txt, GPU machine)")
+    if not checks["pillow_installed"]:
+        blockers.append("Pillow not installed")
+    if config.device.startswith("cuda") and cuda_available is False:
+        blockers.append("CUDA requested but not available; use --device cpu or a GPU machine")
+    if not status["checkpoint_exists"]:
+        blockers.append(
+            f"checkpoint missing: download {status['expected_checkpoint_filename']} "
+            f"from {SOURCE_REPO} README, keep outside repo ({LICENSE})")
+    if not status["upstream_ready"]:
+        blockers.append(f"upstream clone missing: clone {SOURCE_REPO} outside repo, pass --upstream-repo")
+    return {**status, "checks": checks, "blockers": blockers,
+            "ready_for_inference": not blockers}
+
+
+def pool_features(features) -> tuple[list[float], str]:
+    """Reduce forward_features output to one vector (backlog 7, Day 12).
+
+    Accepts [dim], [1, dim] (already pooled) and [1, tokens, dim] /
+    [tokens, dim] (token sequence -> CLS token, the standard ViT readout).
+    Which shape PanDerm Large actually returns must be confirmed on the
+    first GPU run; the pooling used is recorded on the EmbeddingRecord
+    either way, so a wrong assumption stays visible in the data.
+    """
+    data = features
+    for method in ("detach", "cpu"):
+        fn = getattr(data, method, None)
+        if callable(fn):
+            data = fn()
+    if hasattr(data, "numpy"):
+        data = data.numpy()
+    if hasattr(data, "tolist"):
+        data = data.tolist()
+    if not isinstance(data, (list, tuple)) or not data:
+        raise ValueError(f"Unexpected PanDerm feature output: {type(data).__name__}")
+    if all(isinstance(v, (int, float)) for v in data):
+        return [float(v) for v in data], "pooled_vector"
+    # nested: unwrap a leading batch dim of 1
+    if len(data) == 1 and isinstance(data[0], (list, tuple)):
+        inner = data[0]
+        if inner and all(isinstance(v, (int, float)) for v in inner):
+            return [float(v) for v in inner], "pooled_vector"
+        data = inner  # [tokens, dim]
+    if data and all(isinstance(row, (list, tuple)) for row in data):
+        cls = data[0]
+        if not all(isinstance(v, (int, float)) for v in cls):
+            raise ValueError("PanDerm feature output nested deeper than [tokens, dim]")
+        return [float(v) for v in cls], f"cls_token_of_{len(data)}"
+    raise ValueError("Unexpected PanDerm feature output shape")
+
+
+def save_embedding(vector: list[float], record: EmbeddingRecord, out_path) -> str:
+    """Save a raw embedding outside the KG/repo as JSON (backlog 6, Day 12).
+
+    JSON float list + provenance header: readable with plain Python on any
+    machine, no numpy needed. Embeddings of clinical images are derived
+    clinical data: keep the file outside this public repository
+    (.gitignore already excludes embeddings/ and output/).
+    """
+    path = Path(out_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "image_id": record.image_id, "model_name": record.model_name,
+        "checkpoint_file": Path(record.checkpoint_path).name if record.checkpoint_path else None,
+        "dimension": record.dimension, "l2_norm": record.l2_norm,
+        "pooling": record.pooling, "vector": [float(v) for v in vector],
+    }
+    if len(payload["vector"]) != record.dimension:
+        raise ValueError("vector length does not match record dimension")
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return str(path)
+
+
+def load_embedding(path) -> tuple[EmbeddingRecord, list[float]]:
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    vector = [float(v) for v in payload["vector"]]
+    record = EmbeddingRecord(
+        image_id=payload["image_id"], model_name=payload["model_name"],
+        checkpoint_path=payload.get("checkpoint_file"),
+        dimension=int(payload["dimension"]), l2_norm=float(payload["l2_norm"]),
+        storage_path=str(path), pooling=payload.get("pooling", "pooled_vector"))
+    if len(vector) != record.dimension:
+        raise ValueError(f"stored vector length {len(vector)} != dimension {record.dimension}")
+    return record, vector
 
 
 def _to_vector(features) -> list[float]:
@@ -265,10 +385,11 @@ class PanDermEncoder:
         self._model, self._transform = model, eval_transform
         return self._model, self._transform
 
-    def encode(
-        self, image_path: str | Path, image_id: str | None = None
-    ) -> EmbeddingRecord:
-        """Encode one image and return the KG-safe embedding summary."""
+    def encode_with_vector(
+        self, image_path: str | Path, image_id: str | None = None,
+        embedding_out: str | Path | None = None,
+    ) -> tuple[EmbeddingRecord, list[float]]:
+        """Encode one image; optionally save the raw vector outside the KG."""
         model, transform = self._load()
         import torch
         from PIL import Image
@@ -277,7 +398,7 @@ class PanDermEncoder:
         tensor = transform(image).unsqueeze(0).to(self._device)
         with torch.no_grad():
             features = model.forward_features(tensor, is_train=False)
-        vector = _to_vector(features)
+        vector, pooling = pool_features(features)
         expected = self.variant.embedding_dim
         if expected is not None and len(vector) != expected:
             raise RuntimeError(
@@ -285,11 +406,25 @@ class PanDermEncoder:
                 f"{len(vector)}, expected {expected}; checkpoint and "
                 "variant probably do not match."
             )
-        return summarize_embedding(
-            image_id or Path(image_path).stem,
-            vector,
-            config=self.config,
+        record = summarize_embedding(
+            image_id or Path(image_path).stem, vector,
+            config=self.config, pooling=pooling,
         )
+        if embedding_out is not None:
+            saved = save_embedding(vector, record, embedding_out)
+            record = EmbeddingRecord(
+                image_id=record.image_id, model_name=record.model_name,
+                checkpoint_path=record.checkpoint_path,
+                dimension=record.dimension, l2_norm=record.l2_norm,
+                storage_path=saved, pooling=record.pooling)
+        return record, vector
+
+    def encode(
+        self, image_path: str | Path, image_id: str | None = None
+    ) -> EmbeddingRecord:
+        """Encode one image and return the KG-safe embedding summary."""
+        record, _ = self.encode_with_vector(image_path, image_id=image_id)
+        return record
 
 
 def summarize_embedding(
@@ -297,6 +432,7 @@ def summarize_embedding(
     vector: list[float],
     config: PanDermConfig | None = None,
     storage_path: str | None = None,
+    pooling: str = "pooled_vector",
 ) -> EmbeddingRecord:
     """Build the KG-safe summary of an embedding vector."""
     config = config or PanDermConfig()
@@ -308,6 +444,7 @@ def summarize_embedding(
         dimension=len(vector),
         l2_norm=norm,
         storage_path=storage_path,
+        pooling=pooling,
     )
 
 
@@ -338,4 +475,5 @@ def attach_embedding_record(
         "dimension": record.dimension,
         "l2_norm": record.l2_norm,
         "storage_path": record.storage_path,
+        "pooling": record.pooling,
     }
