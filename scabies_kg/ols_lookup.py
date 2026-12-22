@@ -145,3 +145,60 @@ def summarize_lookup(results: list[LookupResult]) -> dict[str, Any]:
         "still_unresolved": [r.local_term for r in results
                              if r.classification == "no_exact_match"],
     }
+
+
+# --- Day 13: manual review of the remaining candidates -------------------
+# Day 11 exact-token search on the local term found nothing for these rows,
+# because the home ontology names the concept differently (HPO prefixes
+# skin lesions with "Skin ...", MONDO calls crusted scabies "Norwegian
+# scabies"). Each entry below is a human-reviewed variant term: the OLS
+# label must match the variant exactly AND the term definition was read
+# on 2026-12-23 before the row was promoted in the mapping table.
+# Relation is local term -> ontology term (narrow = ontology term is the
+# more specific one, broad = ontology term covers more).
+REVIEWED_VARIANTS: dict[str, tuple[str, str, str]] = {
+    "nodule": ("Skin nodule", "narrow",
+               "HPO definition: palpable solid lesion deeper/larger than a papule"),
+    "vesicle": ("Skin vesicle", "narrow",
+                "HPO definition: fluid-containing epidermal elevation <10mm"),
+    "crust": ("Crusted skin lesions", "broad",
+              "HPO definition: lesions covered by hardened dried exudate/blood/serum; "
+              "ontology term covers the lesion, not the crust alone"),
+    "burrow track": ("Serpiginous burrow", "narrow",
+                     "HPO definition: wavy burrow path, characteristic of scabies"),
+    "crusted scabies": ("Norwegian scabies", "narrow",
+                        "MONDO definition: severe scabies form with hyperkeratotic "
+                        "crusted lesions; label differs, definition matches"),
+}
+
+# Reviewed and explicitly NOT promoted (Day 13):
+# - ordinary scabies: MONDO has no ordinary/classical subclass of
+#   MONDO:0004525; keep local form label on the scabies node.
+# - excoriation: no HPO lesion term; nearest hit HP:0012166 Skin-picking
+#   is a behaviour, not the lesion, so it must not be used.
+# - back -> UBERON:0001137 dorsum: synonym-only, Ahn decision pending.
+
+
+def lookup_reviewed_variants(
+    mappings: list[OntologyMapping], fetcher: Fetcher = _fetch_json
+) -> list[LookupResult]:
+    """Re-check each reviewed variant term in OLS (exact label on variant).
+
+    Returns one result per REVIEWED_VARIANTS entry present in the table,
+    with ``local_term`` kept as the local term so results line up with
+    mapping rows. A variant that no longer exact-matches comes back as
+    ``no_exact_match`` and must not stay verified.
+    """
+    from dataclasses import replace
+
+    by_term = {m.local_term: m for m in mappings}
+    results: list[LookupResult] = []
+    for local_term, (variant, _relation, _why) in REVIEWED_VARIANTS.items():
+        mapping = by_term.get(local_term)
+        if mapping is None:
+            continue
+        payload = fetcher(search_url(variant, mapping.ontology))
+        docs = payload.get("response", {}).get("docs", [])
+        result = classify_docs(replace(mapping, local_term=variant), docs)
+        results.append(replace(result, local_term=local_term))
+    return results

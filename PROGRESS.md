@@ -99,8 +99,16 @@
 - 테스트 74개 통과 (신규 `tests/test_panderm_inference.py` 6개: pooling 형태, preflight blocker, 임베딩 JSON 왕복, 가짜 상류로 encode+저장).
 - Ahn 결정 필요: GPU 서버에서 체크포인트(`panderm_ll_data6_checkpoint-499.pth`, CC-BY-NC-ND 4.0, 저장소 밖 보관)와 상류 클론을 준비해 합성/공개 이미지로 첫 추론을 돌릴지, 아니면 서버 접속 정보를 주면 다음 단계에서 직접 확인할지. `back`→UBERON:0001137 verified 여부는 여전히 미결.
 
+## Day 13 — 2026-12-23 (candidate 온톨로지 수동 검토)
+- 시작 전 확인: 원격 main head(`2ae114e`, Day 12)가 동기화 기록과 일치하고, 새 Claude PR·이슈는 없었다(PR #1만, 병합 완료; 열린 이슈 0개). 백로그 2~5·8번은 오늘 단계와 직접 닿지 않아 그대로 둔다. GPU 서버 접근 방식이 아직 정해지지 않아 PanDerm 실제 추론 대신 candidate 수동 검토를 했다.
+- Day 11 exact 조회에서 못 찾은 candidate를 변형 용어로 재조회하고 정의를 읽어 판단: HPO는 피부 병변에 "Skin …" 접두사를, MONDO는 딱지옴을 "Norwegian scabies"로 부른다.
+- 5건 verified 승격(커버리지 8/16→13/16, 0.812): `burrow track`→HP:6000960 Serpiginous burrow(정의에 "characteristic of scabies" 명시, narrow), `crusted scabies`→MONDO:0001951 Norwegian scabies(narrow), `nodule`→HP:0200036 Skin nodule(narrow), `vesicle`→HP:0200037 Skin vesicle(narrow), `crust`→HP:0020012 Crusted skin lesions(broad).
+- 승격 안 함(사유를 표에 기록): `ordinary scabies`는 MONDO 하위 분류 없음(scabies+로컬 라벨 유지), `excoriation`은 HPO 병변 용어 없음(HP:0012166 Skin-picking은 행동이라 사용 금지), `back`은 동의어 일치뿐이라 Ahn 결정 대기로 candidate 유지.
+- 코드: `ols_lookup.REVIEWED_VARIANTS`/`lookup_reviewed_variants()` 추가, `python3 main.py --ols-review`로 변형 용어 exact 일치를 재확인(5건 OK). 테스트 79개 통과 (신규 5개).
+- Ahn 결정 필요: `back`→UBERON:0001137 verified 여부, GPU 서버 접근 방식(정책·sudo) 확정 시 PanDerm 실제 추론.
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 13: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증) 또는 candidate 온톨로지 수동 검토 — Ahn 결정 대기
+- Day 14: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증, 접근 방식 확정 시) 또는 Claude 백로그 5번 간선 타입별 노드 타입 소프트 검사
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.

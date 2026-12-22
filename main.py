@@ -29,6 +29,10 @@ Look up candidate ontology ids in EBI OLS (Day 11; network, stdlib only;
 only exact label matches in the home ontology may be promoted):
     python3 main.py --ols-lookup
 
+Re-check the Day 13 manually reviewed variant terms in EBI OLS (network;
+each variant must still exact-match its ontology label):
+    python3 main.py --ols-review
+
 PanDerm Large inference (Day 12; GPU machine with torch, checkpoint and
 upstream clone outside this repo; preflight names each missing piece):
     python3 main.py --panderm-preflight --checkpoint PATH --upstream-repo PATH
@@ -48,7 +52,12 @@ from scabies_kg import (
 from scabies_kg.anchors import SCABIES_NODE_ID, anchor_node_id
 from scabies_kg.csv_input import CsvValidationError, load_csv_dir
 from scabies_kg.metapath import rank_candidate_paths, summarize_metapaths
-from scabies_kg.ols_lookup import lookup_candidates, summarize_lookup
+from scabies_kg.ols_lookup import (
+    REVIEWED_VARIANTS,
+    lookup_candidates,
+    lookup_reviewed_variants,
+    summarize_lookup,
+)
 from scabies_kg.ontology_mapping import (
     OntologyMappingError,
     apply_mappings,
@@ -298,6 +307,22 @@ def run_ols_lookup() -> None:
     print("synonym matches and neighbours stay candidate pending review.")
 
 
+def run_ols_review() -> None:
+    mappings = load_ontology_mappings()
+    by_term = {m.local_term: m for m in mappings}
+    for r in lookup_reviewed_variants(mappings):
+        variant, relation, why = REVIEWED_VARIANTS[r.local_term]
+        row = by_term[r.local_term]
+        agree = (r.classification == "exact_label"
+                 and r.ontology_id == row.ontology_id)
+        print(f"  [{'OK' if agree else 'MISMATCH'}] {r.local_term} "
+              f"-{relation}-> {r.ontology_id} {r.ontology_label} "
+              f"(variant {variant!r}, table status {row.status})")
+        print(f"      {why}")
+    print("Remaining candidates stay unpromoted: ordinary scabies (no MONDO "
+          "subclass), excoriation (no HPO lesion term), back (Ahn decision).")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -335,6 +360,10 @@ def main() -> None:
         help="Look up candidate ontology ids in EBI OLS (Day 11, network)",
     )
     parser.add_argument(
+        "--ols-review", action="store_true",
+        help="Re-check Day 13 reviewed variant terms in EBI OLS (network)",
+    )
+    parser.add_argument(
         "--ontology-map", nargs="?", const="", default=None,
         help="Show HPO/UBERON/MONDO mapping table (optional CSV path)",
     )
@@ -348,6 +377,8 @@ def main() -> None:
                               args.upstream_repo, args.device)
     elif args.ols_lookup:
         run_ols_lookup()
+    elif args.ols_review:
+        run_ols_review()
     elif args.metapath:
         run_metapath()
     elif args.ontology_map is not None:

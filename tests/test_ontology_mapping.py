@@ -32,7 +32,8 @@ class TestOntologyMapping(unittest.TestCase):
         self.assertEqual(summary["total"], len(mappings))
         self.assertGreater(summary["by_status"]["verified"], 0)
         self.assertNotIn("scabies", summary["needs_lookup"])  # verified Day 11 via OLS
-        self.assertIn("crusted scabies", summary["needs_lookup"])
+        self.assertNotIn("crusted scabies", summary["needs_lookup"])  # Day 13 manual review
+        self.assertIn("excoriation", summary["needs_lookup"])
 
     def test_scabies_mondo_id_verified_via_ols(self):
         # Day 11: EBI OLS exact-label match in MONDO (defining ontology).

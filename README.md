@@ -118,7 +118,7 @@ python3 main.py --panderm-encode IMAGE --checkpoint PATH --upstream-repo PATH --
 - `scabies_kg/burrow_geometry.py` — 굴 중심선 폴리라인 기하: 호 길이, 굴곡도, 전환 각도, 기록 길이 대조 (Day 8)
 - `scabies_kg/ontology_mapping.py` + `mappings/ontology_mappings.csv` — HPO/UBERON/MONDO 매핑 표 검증·요약·적용, verified만 적용 (Day 9)
 - `scabies_kg/metapath.py` — 메타패스 패턴, 후보 인과쌍 경로 순위화(근거 강도 × 방향 일관성), 직접 간선 제외 옵션 (Day 10)
-- `scabies_kg/ols_lookup.py` — EBI OLS candidate ID 조회·분류, exact label만 승격 (Day 11)
+- `scabies_kg/ols_lookup.py` — EBI OLS candidate ID 조회·분류, exact label만 승격 (Day 11); 수동 검토 변형 용어 재확인 `--ols-review` (Day 13)
 - `examples/synthetic_csv/` — 합성 CSV 예시 (병원 데이터 아님)
 - `main.py` — 실행 진입점 (합성 예시, `--anchored`, `--csv-dir`, `--optimuskg`, `--panderm-status`)
 - `tests/` — 단위 테스트 (`python3 -m unittest discover -s tests -v`)
