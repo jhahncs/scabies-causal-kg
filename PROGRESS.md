@@ -108,8 +108,16 @@
 - Ahn 결정 필요: `back`→UBERON:0001137 verified 여부, GPU 서버 접근 방식(정책·sudo) 확정 시 PanDerm 실제 추론.
 - 2026-12-23 Ahn 결정: `back`→UBERON:0001137 dorsum verified 승격(동의어 매핑 승인). 커버리지 13/16→14/16(0.875), candidate는 ordinary scabies·excoriation 2건만 남음.
 
+## Day 14 — 2026-12-24 (간선 타입별 노드 타입 소프트 검사, Claude 백로그 5번)
+- 시작 전 확인: 원격 main head(`7bbc55f`, back verified)가 동기화 기록과 일치하고, 새 Claude PR·이슈는 없었다(PR #1만, 병합 완료; 열린 이슈 0개). GPU 서버 접근 방식이 아직 정해지지 않아 PanDerm 실제 추론 대신 백로그 5번을 했다. 나머지 백로그 2~4·8번은 그대로 둔다.
+- `scabies_kg/schema.py`에 `EDGE_TYPE_CONSTRAINTS` 추가: 간선 타입 15종 전부에 허용 출발·도착 노드 타입을 명시(예: `disrupts`는 MiteFactor→SkinBarrier, `indicates`는 관측 노드→MiteFactor, `precedes`는 DiseaseCourseStage→DiseaseCourseStage). CSV 기록 라벨을 위해 `consistent_with`/`treated_by`는 Episode 출발을 허용한다.
+- `associated_with`는 제약 없음으로 명시: OptimusKG 연관은 매핑된 모든 노드 타입에 걸쳐 있고, DIS/EXP 매핑이 넓다는 백로그 2번이 아직 열려 있어 여기서 좁히면 실제 연관 간선이 거짓 경고를 낸다.
+- `KnowledgeGraph.validate_edge_types()` 추가: 위반 시 사람이 읽는 경고만 반환하고 `add_edge`는 거부하지 않는다(소프트 검사). 기존 tier 방향 검사(`validate_causal_direction`)와 상호 보완 — 뒤집힌 `disrupts`는 타입만으로 잡힌다.
+- 실행: `python3 main.py --validate-types` → 합성(노드 13·간선 12)·앵커 병합(18·17)·합성 CSV(19·18) 그래프 모두 타입 경고 0개, 일부러 뒤집은 `disrupts` 예시는 경고 2개. 테스트 86개 통과 (신규 `tests/test_edge_type_constraints.py` 7개).
+- Ahn 결정 필요: 새로 생긴 결정은 없다. GPU 서버 접근 방식(정책·sudo) 확정 시 PanDerm 실제 추론이 다음 우선 후보로 남아 있다.
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 14: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증, 접근 방식 확정 시) 또는 Claude 백로그 5번 간선 타입별 노드 타입 소프트 검사
+- Day 15: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증, 접근 방식 확정 시) 또는 Claude 백로그 8번 GitHub Actions 테스트 자동 실행
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.

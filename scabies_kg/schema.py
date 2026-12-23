@@ -89,6 +89,92 @@ EVIDENCE_EDGES = {EdgeType.INDICATES}
 # bookkeeping, an association, or backward evidence.
 CAUSAL_EDGES = frozenset(set(EdgeType) - OBSERVATION_EDGES - EVIDENCE_EDGES)
 
+# Soft node-type constraints per edge type (Day 14, Claude backlog #5):
+# edge type -> (allowed source types, allowed target types).
+# None means unconstrained. This is a warning check, not a hard schema:
+# add_edge still accepts violating edges so real data can be inspected
+# before rules are hardened. associated_with stays unconstrained because
+# OptimusKG associations span every mapped node type (and the DIS/EXP
+# mappings are known to be broad -- backlog #2, still open).
+EDGE_TYPE_CONSTRAINTS: dict[
+    EdgeType, tuple[frozenset[NodeType] | None, frozenset[NodeType] | None]
+] = {
+    EdgeType.HAS_IMAGE: (
+        frozenset({NodeType.EPISODE}),
+        frozenset({NodeType.CLINICAL_IMAGE}),
+    ),
+    EdgeType.CONTAINS: (
+        frozenset({NodeType.CLINICAL_IMAGE}),
+        frozenset({NodeType.BURROW_TRACK, NodeType.LESION,
+                   NodeType.VISUAL_PHENOTYPE}),
+    ),
+    EdgeType.EXTRACTED_FROM: (
+        frozenset({NodeType.BURROW_TRACK, NodeType.LESION,
+                   NodeType.VISUAL_PHENOTYPE}),
+        frozenset({NodeType.CLINICAL_IMAGE}),
+    ),
+    EdgeType.LOCATED_IN: (
+        frozenset({NodeType.BURROW_TRACK, NodeType.LESION,
+                   NodeType.VISUAL_PHENOTYPE, NodeType.CLINICAL_IMAGE}),
+        frozenset({NodeType.BODY_SITE}),
+    ),
+    # Evidence points back from an observation to its presumed cause.
+    EdgeType.INDICATES: (
+        frozenset({NodeType.BURROW_TRACK, NodeType.LESION,
+                   NodeType.VISUAL_PHENOTYPE}),
+        frozenset({NodeType.MITE_FACTOR}),
+    ),
+    EdgeType.DISRUPTS: (
+        frozenset({NodeType.MITE_FACTOR}),
+        frozenset({NodeType.SKIN_BARRIER}),
+    ),
+    EdgeType.MODULATES: (
+        frozenset({NodeType.MITE_FACTOR}),
+        frozenset({NodeType.IMMUNE_RESPONSE, NodeType.PATHWAY}),
+    ),
+    EdgeType.PARTICIPATES_IN: (
+        frozenset({NodeType.HOST_GENE}),
+        frozenset({NodeType.PATHWAY}),
+    ),
+    EdgeType.MEDIATES: (
+        frozenset({NodeType.PATHWAY, NodeType.IMMUNE_RESPONSE}),
+        frozenset({NodeType.VISUAL_PHENOTYPE, NodeType.LESION}),
+    ),
+    EdgeType.CAUSES: (
+        frozenset({NodeType.MITE_FACTOR, NodeType.SKIN_BARRIER,
+                   NodeType.HOST_GENE, NodeType.PATHWAY,
+                   NodeType.IMMUNE_RESPONSE}),
+        frozenset({NodeType.VISUAL_PHENOTYPE, NodeType.LESION,
+                   NodeType.BURROW_TRACK, NodeType.CLINICAL_FORM,
+                   NodeType.DISEASE_COURSE_STAGE, NodeType.OUTCOME}),
+    ),
+    # Episode is allowed as source: CSV input attaches recorded
+    # clinical-form / course-stage labels to the episode (Day 7).
+    EdgeType.CONSISTENT_WITH: (
+        frozenset({NodeType.VISUAL_PHENOTYPE, NodeType.BURROW_TRACK,
+                   NodeType.LESION, NodeType.EPISODE}),
+        frozenset({NodeType.CLINICAL_FORM, NodeType.DISEASE_COURSE_STAGE}),
+    ),
+    EdgeType.PRECEDES: (
+        frozenset({NodeType.DISEASE_COURSE_STAGE}),
+        frozenset({NodeType.DISEASE_COURSE_STAGE}),
+    ),
+    EdgeType.REDUCES: (
+        frozenset({NodeType.TREATMENT}),
+        frozenset({NodeType.MITE_FACTOR, NodeType.VISUAL_PHENOTYPE,
+                   NodeType.LESION, NodeType.BURROW_TRACK,
+                   NodeType.IMMUNE_RESPONSE}),
+    ),
+    # Episode is allowed as source: CSV input records the treatment
+    # given in that episode (Day 7); anchors use ClinicalForm (Day 6).
+    EdgeType.TREATED_BY: (
+        frozenset({NodeType.CLINICAL_FORM, NodeType.EPISODE,
+                   NodeType.DISEASE_COURSE_STAGE}),
+        frozenset({NodeType.TREATMENT}),
+    ),
+    EdgeType.ASSOCIATED_WITH: (None, None),
+}
+
 
 @dataclass(frozen=True)
 class Node:

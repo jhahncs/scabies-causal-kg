@@ -7,7 +7,15 @@ from collections import defaultdict, deque
 from collections.abc import Iterable
 from pathlib import Path
 
-from .schema import CAUSAL_EDGES, OBSERVATION_EDGES, TIER, Edge, EdgeType, Node
+from .schema import (
+    CAUSAL_EDGES,
+    EDGE_TYPE_CONSTRAINTS,
+    OBSERVATION_EDGES,
+    TIER,
+    Edge,
+    EdgeType,
+    Node,
+)
 
 
 class KnowledgeGraph:
@@ -63,6 +71,37 @@ class KnowledgeGraph:
                 warnings.append(
                     f"{source.id} ({source.type.value}, tier {source_tier}) "
                     f"-{edge.type.value}-> {target.id} ({target.type.value}, tier {target_tier})"
+                )
+        return warnings
+
+    def validate_edge_types(self) -> list[str]:
+        """Soft check (Day 14): warn when an edge's endpoint node types
+        fall outside EDGE_TYPE_CONSTRAINTS for its edge type.
+
+        Complements validate_causal_direction (tier order): a reversed
+        disrupts edge (SkinBarrier -> MiteFactor) is caught here by type
+        even before tier reasoning. Warnings only -- add_edge never
+        rejects, so unexpected real data stays inspectable.
+        associated_with is unconstrained (OptimusKG associations).
+        """
+        warnings: list[str] = []
+        for edge in self.edges:
+            allowed_sources, allowed_targets = EDGE_TYPE_CONSTRAINTS[edge.type]
+            source = self.nodes[edge.source]
+            target = self.nodes[edge.target]
+            if allowed_sources is not None and source.type not in allowed_sources:
+                warnings.append(
+                    f"{source.id} ({source.type.value}) -{edge.type.value}-> "
+                    f"{target.id} ({target.type.value}): {edge.type.value} "
+                    "source should be "
+                    + "/".join(sorted(t.value for t in allowed_sources))
+                )
+            if allowed_targets is not None and target.type not in allowed_targets:
+                warnings.append(
+                    f"{source.id} ({source.type.value}) -{edge.type.value}-> "
+                    f"{target.id} ({target.type.value}): {edge.type.value} "
+                    "target should be "
+                    + "/".join(sorted(t.value for t in allowed_targets))
                 )
         return warnings
 

@@ -33,6 +33,10 @@ Re-check the Day 13 manually reviewed variant terms in EBI OLS (network;
 each variant must still exact-match its ontology label):
     python3 main.py --ols-review
 
+Soft edge-type node-type constraint check (Day 14; warnings only,
+associated_with unconstrained):
+    python3 main.py --validate-types
+
 PanDerm Large inference (Day 12; GPU machine with torch, checkpoint and
 upstream clone outside this repo; preflight names each missing piece):
     python3 main.py --panderm-preflight --checkpoint PATH --upstream-repo PATH
@@ -58,12 +62,14 @@ from scabies_kg.ols_lookup import (
     lookup_reviewed_variants,
     summarize_lookup,
 )
+from scabies_kg.schema import Edge, EdgeType, Node, NodeType
 from scabies_kg.ontology_mapping import (
     OntologyMappingError,
     apply_mappings,
     load_ontology_mappings,
     summarize_mappings,
 )
+from scabies_kg.graph import KnowledgeGraph
 from scabies_kg.panderm import (
     PanDermConfig,
     PanDermEncoder,
@@ -324,6 +330,30 @@ def run_ols_review() -> None:
           "2026-12-23 by Ahn decision (exact synonym of dorsum).")
 
 
+def run_validate_types() -> None:
+    print("Edge-type node-type soft check (Day 14, Claude backlog #5).")
+    print("Warnings only: add_edge never rejects. associated_with is")
+    print("unconstrained (OptimusKG associations span all mapped types).")
+    anchored, _ = build_anchored_sample_graph()
+    csv_graph, _ = load_csv_dir(
+        Path(__file__).parent / "examples" / "synthetic_csv")
+    for name, kg in (("sample", build_sample_graph()),
+                     ("anchored", anchored),
+                     ("synthetic CSV", csv_graph)):
+        warnings = kg.validate_edge_types()
+        print(f"  {name}: {kg.summary()}, "
+              f"{len(warnings)} type warning(s)")
+        for warning in warnings:
+            print(f"    - {warning}")
+    bad = KnowledgeGraph()
+    bad.add_node(Node("BARRIER", NodeType.SKIN_BARRIER, "Skin barrier"))
+    bad.add_node(Node("MITE", NodeType.MITE_FACTOR, "Mite protease"))
+    bad.add_edge(Edge("BARRIER", "MITE", EdgeType.DISRUPTS))
+    print("Deliberately reversed disrupts edge (demonstration):")
+    for warning in bad.validate_edge_types():
+        print(f"  - {warning}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -365,6 +395,10 @@ def main() -> None:
         help="Re-check Day 13 reviewed variant terms in EBI OLS (network)",
     )
     parser.add_argument(
+        "--validate-types", action="store_true",
+        help="Soft edge-type node-type constraint check (Day 14)",
+    )
+    parser.add_argument(
         "--ontology-map", nargs="?", const="", default=None,
         help="Show HPO/UBERON/MONDO mapping table (optional CSV path)",
     )
@@ -376,6 +410,8 @@ def main() -> None:
     elif args.panderm_preflight:
         run_panderm_preflight(args.variant, args.checkpoint,
                               args.upstream_repo, args.device)
+    elif args.validate_types:
+        run_validate_types()
     elif args.ols_lookup:
         run_ols_lookup()
     elif args.ols_review:
