@@ -138,3 +138,5 @@
 - Day 9 푸시는 2026-12-20에 완료됐다: 원격 main `1930f4b`, 동기화 기록 갱신됨.
 
 - 2026-12-21 Ahn 결정: Day 12는 PanDerm Large 추론 연결. (back→UBERON:0001137 verified 여부는 미결)
+
+- 2026-12-25 Ahn 요청: 합성 이미지 파일 실제 생성. `examples/make_synthetic_images.py`로 `syn_i001~003.jpg`(512x512, SYNTHETIC 표시, 굴 자국은 polyline_xy 4배 확대) 생성해 `examples/synthetic_csv/images/`에 둠. 임상 이미지 아님, PanDerm 추론 경로 점검용. jpg는 바이너리라 GitHub 푸시 제외, 스크립트만 푸시.
