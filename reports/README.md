@@ -13,5 +13,6 @@
 - [Day 12 — 2026-12-22 PanDerm Large 추론 연결](2026-12-22-day12.md)
 - [Day 13 — 2026-12-23 candidate 온톨로지 수동 검토](2026-12-23-day13.md)
 - [Day 14 — 2026-12-24 간선 타입별 노드 타입 소프트 검사](2026-12-24-day14.md)
+- [Day 15 — 2026-12-25 GitHub Actions 테스트 자동 실행](2026-12-25-day15.md)
 
 Day 1–3(2026-12-13) 보고는 `PROGRESS.md`에 기록돼 있다: Day 1 스키마와 합성 예시, Day 2 OptimusKG 로더(Ahn 정정 반영), Day 3 PanDerm 인터페이스.

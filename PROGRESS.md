@@ -116,8 +116,16 @@
 - 실행: `python3 main.py --validate-types` → 합성(노드 13·간선 12)·앵커 병합(18·17)·합성 CSV(19·18) 그래프 모두 타입 경고 0개, 일부러 뒤집은 `disrupts` 예시는 경고 2개. 테스트 86개 통과 (신규 `tests/test_edge_type_constraints.py` 7개).
 - Ahn 결정 필요: 새로 생긴 결정은 없다. GPU 서버 접근 방식(정책·sudo) 확정 시 PanDerm 실제 추론이 다음 우선 후보로 남아 있다.
 
+## Day 15 — 2026-12-25 (GitHub Actions 테스트 자동 실행, Claude 백로그 8번)
+- 시작 전 확인: 원격 main head(`aca4e4b`, Day 14)가 동기화 기록과 일치하고, 새 Claude PR·이슈는 없었다(PR #1만, 병합 완료; 열린 이슈 0개). GPU 서버 접근 방식이 아직 정해지지 않아 PanDerm 실제 추론 대신 백로그 8번을 했다. 나머지 백로그 2~4번은 그대로 둔다.
+- `.github/workflows/tests.yml` 추가: main 푸시·PR마다 Python 3.10~3.13 매트릭스에서 바이트컴파일, 단위 테스트 전체, 합성 스모크 6종(main, --validate-types, --anchored, --csv-dir, --ontology-map, --metapath) 실행. 선택 의존성 설치·네트워크 단계 없음, 권한 `contents: read`.
+- `tests/test_workflow.py` 추가: 매트릭스 버전·unittest 단계·읽기 전용 권한 유지와 선택 의존성/네트워크 단계 유입 방지를 텍스트 수준으로 고정(YAML 의존성 없음).
+- 로컬은 Python 3.12.3뿐이라 3.10~3.13 호환성은 CI 첫 실행에서 처음 검증된다. 코드에 3.11+ 전용 문법은 없음을 확인했다.
+- 실행: `python3 main.py`, `python3 -m unittest discover -s tests -v` → 테스트 90개 통과 (신규 4개). CI 결과는 저장소 Actions 탭에서 확인.
+- Ahn 결정 필요: 새로 생긴 결정은 없다. GPU 서버 접근 방식(정책·sudo) 확정 시 PanDerm 실제 추론이 다음 우선 후보로 남아 있다.
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 15: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증, 접근 방식 확정 시) 또는 Claude 백로그 8번 GitHub Actions 테스트 자동 실행
+- Day 16: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증, 접근 방식 확정 시) 또는 Claude 백로그 3번 OptimusKG 로더 undirected 열 반영 여부(실제 데이터 개수 비교)
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.
