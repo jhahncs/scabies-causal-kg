@@ -124,8 +124,15 @@
 - 실행: `python3 main.py`, `python3 -m unittest discover -s tests -v` → 테스트 90개 통과 (신규 4개). CI 결과는 저장소 Actions 탭에서 확인.
 - Ahn 결정 필요: 새로 생긴 결정은 없다. GPU 서버 접근 방식(정책·sudo) 확정 시 PanDerm 실제 추론이 다음 우선 후보로 남아 있다.
 
+## Day 16 — 2026-12-26 (OptimusKG 로더 undirected 열 반영, Claude 백로그 3번)
+- 시작 전 확인: 원격 main head(`d5a67ca`, 합성 이미지 스크립트)가 로컬과 일치하고, 새 Claude PR·이슈는 없었다(PR #1만, 병합 완료; 열린 이슈 0개). GPU 서버 접근 방식이 아직 정해지지 않아 PanDerm 실제 추론 대신 백로그 3번을 했다. 나머지 백로그 2·4번은 그대로 둔다.
+- 실제 데이터 개수 비교(LCC v3.2): 간선 21,833,630개 중 undirected=true 19,495,372개(89.3%), false 2,338,258개(10.7%). 방향 간선에 PARENT 계층이 포함돼 역방향 병합 시 계층 방향이 사라지므로 열을 반영하기로 했다.
+- `scabies_kg/optimus_kg.py`: 중복 제거가 `undirected` 열을 존중(무방향은 순서 없는 쌍, 방향 간선은 역방향도 별도 유지), 간선 속성에 `optimuskg_undirected` 기록, 열 없는 행은 기존 처리 유지. 요약 `subgraph.extraction`에 유지(방향/무방향)·중복 제거·버려진 간선(MFN/CCO 라벨별, 없는 노드, 자기 루프) 수를 기록하고 `main.py --optimuskg`에도 표시.
+- 실제 캐시 검증: scabies 노드 2·간선 1(방향 PARENT), mite infestation 노드 7·간선 6(무방향 4·방향 PARENT 2, 부모→자식), 버려진 간선 0. 테스트 95개 통과 (신규 5개).
+- Ahn 결정 필요: 새로 생긴 결정은 없다. GPU 서버 접근 방식 확정 시 PanDerm 실제 추론이 다음 우선 후보로 남아 있다.
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 16: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증, 접근 방식 확정 시) 또는 Claude 백로그 3번 OptimusKG 로더 undirected 열 반영 여부(실제 데이터 개수 비교)
+- Day 17: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증, 접근 방식 확정 시) 또는 Claude 백로그 2번(OptimusKG 노드 타입 매핑 분리안)·4번(시간 축 위치) 중 하나
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.

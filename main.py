@@ -124,7 +124,26 @@ def run_optimuskg(keywords: list[str]) -> None:
         source = kg.nodes[edge.source]
         target = kg.nodes[edge.target]
         relation = edge.properties.get("optimuskg_relation", "")
-        print(f"  {source.label} ({source.type.value}) -[{relation}]- {target.label} ({target.type.value})")
+        direction = (
+            "undirected"
+            if edge.properties.get("optimuskg_undirected")
+            else "directed"
+        )
+        print(f"  {source.label} ({source.type.value}) -[{relation} {direction}]- {target.label} ({target.type.value})")
+    extraction = summary["subgraph"].get("extraction", {})
+    if extraction:
+        print(
+            "Extraction: "
+            f"kept {extraction.get('kept_edges', 0)} "
+            f"(directed {extraction.get('kept_directed', 0)}, "
+            f"undirected {extraction.get('kept_undirected', 0)}), "
+            f"deduped {extraction.get('deduped_rows', 0)}, "
+            f"dropped unmapped-label "
+            f"{extraction.get('dropped_unmapped_label', 0)} "
+            f"{extraction.get('dropped_unmapped_by_label', {})}, "
+            f"dropped missing-node "
+            f"{extraction.get('dropped_missing_node', 0)}"
+        )
     output_dir = Path(__file__).parent / "output"
     output = kg.to_json(output_dir / "optimuskg_subgraph.json")
     summary_path = output_dir / "optimuskg_summary.json"

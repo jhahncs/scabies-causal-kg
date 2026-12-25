@@ -114,6 +114,7 @@ def summarize_coverage(
     keywords: list[str],
     seed_rows: Iterable[dict[str, Any]],
     mention_rows: Iterable[dict[str, Any]],
+    extraction_stats: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Summarize keyword coverage and the extracted 1-hop subgraph."""
     seeds = [_row_brief(row) for row in seed_rows]
@@ -144,9 +145,11 @@ def summarize_coverage(
                     "source": kg.nodes[edge.source].label,
                     "relation": edge.properties.get("optimuskg_relation", ""),
                     "target": kg.nodes[edge.target].label,
+                    "undirected": edge.properties.get("optimuskg_undirected"),
                 }
                 for edge in kg.edges[:20]
             ],
+            "extraction": extraction_stats or {},
         },
         "note": (
             "OptimusKG edges are associations, not causal claims. "
@@ -168,7 +171,9 @@ def inspect_from_rows(
     mention_rows defaults to node_rows; the lazy loader passes only
     keyword-candidate rows so neighbor properties cannot add mentions.
     """
-    kg = extract_subgraph_from_rows(node_rows, edge_rows, keywords, max_edges)
+    kg, stats = _extract_subgraph_with_stats(
+        node_rows, edge_rows, keywords, max_edges
+    )
     summary = summarize_coverage(
         kg,
         keywords,
@@ -176,6 +181,7 @@ def inspect_from_rows(
         find_property_mentions(
             node_rows if mention_rows is None else mention_rows, keywords
         ).values(),
+        extraction_stats=stats,
     )
     return kg, summary
 
@@ -223,12 +229,59 @@ def extract_subgraph_from_rows(
     Works on plain row dicts so it can be tested without the optimuskg
     client, Polars, or a multi-hundred-megabyte download.
     """
+    kg, _stats = _extract_subgraph_with_stats(
+        node_rows, edge_rows, keywords, max_edges
+    )
+    return kg
+
+
+def _is_undirected(row: dict[str, Any]) -> bool:
+    """Read the OptimusKG ``undirected`` column (Day 16).
+
+    Real LCC data (v3.2, checked 2026-12-26): 19,495,372 of 21,833,630
+    edges are undirected=true and 2,338,258 are false; the directed
+    ones include PARENT hierarchy edges, so collapsing a directed edge
+    with its reverse would erase hierarchy direction. Rows without the
+    column (hand-written test rows) keep the old undirected treatment.
+    """
+    value = row.get("undirected", True)
+    if isinstance(value, str):
+        return value.strip().lower() not in ("false", "0", "no")
+    return bool(value)
+
+
+def _extract_subgraph_with_stats(
+    node_rows: Iterable[dict[str, Any]],
+    edge_rows: Iterable[dict[str, Any]],
+    keywords: list[str],
+    max_edges: int = 5000,
+) -> tuple[KnowledgeGraph, dict[str, Any]]:
+    """Extraction plus counts of every dropped seed-touching edge row.
+
+    Dedupe respects the ``undirected`` column: undirected edges are
+    de-duplicated as unordered pairs, directed edges keep their
+    direction and a reverse directed edge is a separate edge. Edges
+    dropped because an endpoint label is unmapped (MFN/CCO) or missing
+    are counted, not silently lost (Claude backlog #3).
+    """
     nodes_by_id = {str(row["id"]): row for row in node_rows}
     seeds = find_seed_nodes(nodes_by_id.values(), keywords)
     seed_ids = set(seeds)
 
     kg = KnowledgeGraph()
-    seen_edges: set[tuple[str, str, str]] = set()
+    seen_edges: set[tuple[str, str, str, bool]] = set()
+    stats: dict[str, Any] = {
+        "seed_touching_rows": 0,
+        "kept_edges": 0,
+        "kept_directed": 0,
+        "kept_undirected": 0,
+        "deduped_rows": 0,
+        "dropped_unmapped_label": 0,
+        "dropped_unmapped_by_label": {},
+        "dropped_missing_node": 0,
+        "dropped_self_loop": 0,
+        "truncated_at_max_edges": False,
+    }
 
     def ensure_node(node_id: str) -> str | None:
         row = nodes_by_id.get(node_id)
@@ -253,20 +306,47 @@ def extract_subgraph_from_rows(
         return internal_id
 
     for row in edge_rows:
-        if len(kg.edges) >= max_edges:
-            break
         source_raw = str(row.get("from", ""))
         target_raw = str(row.get("to", ""))
         if source_raw not in seed_ids and target_raw not in seed_ids:
             continue
+        stats["seed_touching_rows"] += 1
+        if len(kg.edges) >= max_edges:
+            stats["truncated_at_max_edges"] = True
+            break
         relation = str(row.get("relation", ""))
-        dedupe_key = tuple(sorted([source_raw, target_raw])) + (relation,)
+        undirected = _is_undirected(row)
+        if undirected:
+            first, second = sorted([source_raw, target_raw])
+        else:
+            first, second = source_raw, target_raw
+        dedupe_key = (first, second, relation, undirected)
         if dedupe_key in seen_edges:
+            stats["deduped_rows"] += 1
             continue
         seen_edges.add(dedupe_key)
+        if source_raw == target_raw:
+            stats["dropped_self_loop"] += 1
+            continue
+        missing = [n for n in (source_raw, target_raw) if n not in nodes_by_id]
+        if missing:
+            stats["dropped_missing_node"] += 1
+            continue
+        unmapped = [
+            str(nodes_by_id[n].get("label", ""))
+            for n in (source_raw, target_raw)
+            if str(nodes_by_id[n].get("label", ""))
+            not in OPTIMUSKG_NODE_TYPE_MAP
+        ]
+        if unmapped:
+            stats["dropped_unmapped_label"] += 1
+            for label in unmapped:
+                by_label = stats["dropped_unmapped_by_label"]
+                by_label[label] = by_label.get(label, 0) + 1
+            continue
         source_id = ensure_node(source_raw)
         target_id = ensure_node(target_raw)
-        if source_id is None or target_id is None or source_id == target_id:
+        if source_id is None or target_id is None:  # pragma: no cover
             continue
         kg.add_edge(
             Edge(
@@ -277,10 +357,13 @@ def extract_subgraph_from_rows(
                     "evidence_type": "optimuskg_association",
                     "optimuskg_relation": relation,
                     "optimuskg_edge_label": row.get("label", ""),
+                    "optimuskg_undirected": undirected,
                 },
             )
         )
-    return kg
+        stats["kept_edges"] += 1
+        stats["kept_undirected" if undirected else "kept_directed"] += 1
+    return kg, stats
 
 
 def inspect_keyword_subgraph(
