@@ -13,3 +13,4 @@ data/
 *.ckpt
 *.safetensors
 embeddings/
+gpu_result_*/
