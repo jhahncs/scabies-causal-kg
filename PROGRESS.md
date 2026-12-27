@@ -131,8 +131,16 @@
 - 실제 캐시 검증: scabies 노드 2·간선 1(방향 PARENT), mite infestation 노드 7·간선 6(무방향 4·방향 PARENT 2, 부모→자식), 버려진 간선 0. 테스트 95개 통과 (신규 5개).
 - Ahn 결정 필요: 새로 생긴 결정은 없다. GPU 서버 접근 방식 확정 시 PanDerm 실제 추론이 다음 우선 후보로 남아 있다.
 
+## Day 17 — 2026-12-27 (Disease/Exposure 타입 분리, Claude 백로그 2번)
+- 시작 전 확인: 원격 main head(`9ce7b0f`, Day 16)가 동기화 기록과 일치하고, 새 Claude PR·이슈는 없었다(PR #1만, 병합 완료; 열린 이슈 0개). GPU 서버 접근 방식이 아직 정해지지 않아 PanDerm 실제 추론 대신 백로그 2번을 했다. 나머지 백로그는 4번(시간 축 위치)과 7번의 실제 체크포인트 확인만 남는다.
+- 스키마에 `Disease`·`Exposure` 노드 타입을 추가하고 OptimusKG 매핑을 `DIS→Disease`, `EXP→Exposure`로 바꿨다. 질병 자체(옴)와 임상형(일반/딱지옴), 일반 노출과 진드기 유래 요인(`MiteFactor`)을 같은 타입으로 접지 않기 위해서다. `local:scabies`와 온톨로지 표의 scabies·mite infestation 행도 `Disease`로 옮기고, ordinary/crusted scabies는 `ClinicalForm`으로 남겼다.
+- 간선 타입 소프트 검사도 분리 의미에 맞췄다: `disrupts`/`modulates` 출발과 `indicates` 도착은 여전히 `MiteFactor`만 허용해 일반 `Exposure`가 기전 노드로 둔갑하지 못하고, `Disease`는 `treated_by` 출발·`consistent_with`/`causes` 도착을 허용한다. `associated_with`는 연관 간선이라 계속 무제약이다.
+- 실제 OptimusKG LCC v3.2 캐시로 확인: DIS 36,740개·EXP 875개가 분리 대상이고, `mite infestation` 부분그래프는 노드 7·간선 6(Disease 3·HostGene 4), `scabies`는 기존대로 VisualPhenotype 2·간선 1이다. 클라이언트 경유 실행은 Dataverse 메타데이터 403으로 막혀 캐시 Parquet를 직접 읽어 검증했다(데이터 파일은 저장소 밖에 그대로 둠).
+- 실행: `python3 main.py --anchored` → `local:scabies (Disease)`, `mite infestation (Disease)`, `Ordinary scabies (ClinicalForm) -clinical_form_of-> Scabies (Disease)`, 노드 18·간선 17, 경고 없음. 테스트 101개 통과 (신규 `tests/test_node_type_separation.py` 6개).
+- Ahn 결정 필요: 새로 생긴 결정은 없다. GPU 서버 접근 방식 확정 시 PanDerm 실제 추론이 다음 우선 후보로 남아 있다.
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 17: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증, 접근 방식 확정 시) 또는 Claude 백로그 2번(OptimusKG 노드 타입 매핑 분리안)·4번(시간 축 위치) 중 하나
+- Day 18: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증, 접근 방식 확정 시) 또는 Claude 백로그 4번(시간 축 위치: 노드 phase와 간선 time_phase의 의미 분리·검사)
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.

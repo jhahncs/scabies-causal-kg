@@ -1,6 +1,6 @@
 local_term,node_type,ontology,ontology_id,ontology_label,mapping_relation,status,source,note
-scabies,ClinicalForm,MONDO,MONDO:0004525,scabies,exact,verified,"EBI OLS lookup 2026-12-21 (exact label, defining ontology)",MONDO has a scabies term even though OptimusKG (Day 4) has no scabies disease node; local:scabies can now carry this id
-mite infestation,ClinicalForm,MONDO,MONDO:0004389,mite infestation,broad,verified,OptimusKG Day 4 (2026-12-14),Parent candidate anchor for local:scabies
+scabies,Disease,MONDO,MONDO:0004525,scabies,exact,verified,"EBI OLS lookup 2026-12-21 (exact label, defining ontology)",MONDO has a scabies term even though OptimusKG (Day 4) has no scabies disease node; local:scabies can now carry this id
+mite infestation,Disease,MONDO,MONDO:0004389,mite infestation,broad,verified,OptimusKG Day 4 (2026-12-14),Parent candidate anchor for local:scabies
 ordinary scabies,ClinicalForm,MONDO,,,narrow,candidate,EBI OLS lookup 2026-12-21 (no exact label/synonym match),"MONDO has no ordinary/classical subclass of MONDO:0004525 scabies (manual review 2026-12-23); keep local form label, do not invent an id"
 crusted scabies,ClinicalForm,MONDO,MONDO:0001951,Norwegian scabies,narrow,verified,EBI OLS manual review 2026-12-23 (variant label + definition read),"MONDO definition: severe scabies form with hyperkeratotic crusted lesions; label differs from local term, relation narrow"
 positive skin scabies test,VisualPhenotype,HP,HP:6000899,Positive skin scabies test,exact,verified,OptimusKG Day 4 (2026-12-14),Test phenotype not an image observation

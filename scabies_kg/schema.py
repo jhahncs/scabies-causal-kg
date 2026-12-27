@@ -19,10 +19,16 @@ class NodeType(str, Enum):
     BODY_SITE = "BodySite"
     VISUAL_PHENOTYPE = "VisualPhenotype"
     MITE_FACTOR = "MiteFactor"
+    # Generic OptimusKG exposures are not mite-derived factors (Day 17,
+    # Claude backlog #2); keep the provenance distinction in the type.
+    EXPOSURE = "Exposure"
     SKIN_BARRIER = "SkinBarrier"
     HOST_GENE = "HostGene"
     PATHWAY = "Pathway"
     IMMUNE_RESPONSE = "ImmuneResponse"
+    # A disease (scabies itself) is not one of its clinical forms
+    # (ordinary/crusted scabies), so DIS maps here, not ClinicalForm.
+    DISEASE = "Disease"
     CLINICAL_FORM = "ClinicalForm"
     DISEASE_COURSE_STAGE = "DiseaseCourseStage"
     TREATMENT = "Treatment"
@@ -54,6 +60,7 @@ class EdgeType(str, Enum):
 TIER: dict[NodeType, int] = {
     NodeType.TREATMENT: 0,
     NodeType.MITE_FACTOR: 1,
+    NodeType.EXPOSURE: 1,
     NodeType.SKIN_BARRIER: 2,
     NodeType.HOST_GENE: 2,
     NodeType.PATHWAY: 3,
@@ -61,6 +68,7 @@ TIER: dict[NodeType, int] = {
     NodeType.VISUAL_PHENOTYPE: 4,
     NodeType.BURROW_TRACK: 4,
     NodeType.LESION: 4,
+    NodeType.DISEASE: 5,
     NodeType.CLINICAL_FORM: 5,
     NodeType.DISEASE_COURSE_STAGE: 5,
     NodeType.OUTCOME: 6,
@@ -94,8 +102,11 @@ CAUSAL_EDGES = frozenset(set(EdgeType) - OBSERVATION_EDGES - EVIDENCE_EDGES)
 # None means unconstrained. This is a warning check, not a hard schema:
 # add_edge still accepts violating edges so real data can be inspected
 # before rules are hardened. associated_with stays unconstrained because
-# OptimusKG associations span every mapped node type (and the DIS/EXP
-# mappings are known to be broad -- backlog #2, still open).
+# OptimusKG associations span every mapped node type. Since Day 17 the
+# broad DIS/EXP labels land on their own Disease/Exposure types
+# (backlog #2), so mechanism edges below can stay specific: only a
+# MiteFactor disrupts/modulates, and a burrow indicates a MiteFactor,
+# never a generic Exposure.
 EDGE_TYPE_CONSTRAINTS: dict[
     EdgeType, tuple[frozenset[NodeType] | None, frozenset[NodeType] | None]
 ] = {
@@ -141,11 +152,12 @@ EDGE_TYPE_CONSTRAINTS: dict[
         frozenset({NodeType.VISUAL_PHENOTYPE, NodeType.LESION}),
     ),
     EdgeType.CAUSES: (
-        frozenset({NodeType.MITE_FACTOR, NodeType.SKIN_BARRIER,
-                   NodeType.HOST_GENE, NodeType.PATHWAY,
-                   NodeType.IMMUNE_RESPONSE}),
+        frozenset({NodeType.MITE_FACTOR, NodeType.EXPOSURE,
+                   NodeType.SKIN_BARRIER, NodeType.HOST_GENE,
+                   NodeType.PATHWAY, NodeType.IMMUNE_RESPONSE}),
         frozenset({NodeType.VISUAL_PHENOTYPE, NodeType.LESION,
-                   NodeType.BURROW_TRACK, NodeType.CLINICAL_FORM,
+                   NodeType.BURROW_TRACK, NodeType.DISEASE,
+                   NodeType.CLINICAL_FORM,
                    NodeType.DISEASE_COURSE_STAGE, NodeType.OUTCOME}),
     ),
     # Episode is allowed as source: CSV input attaches recorded
@@ -153,7 +165,8 @@ EDGE_TYPE_CONSTRAINTS: dict[
     EdgeType.CONSISTENT_WITH: (
         frozenset({NodeType.VISUAL_PHENOTYPE, NodeType.BURROW_TRACK,
                    NodeType.LESION, NodeType.EPISODE}),
-        frozenset({NodeType.CLINICAL_FORM, NodeType.DISEASE_COURSE_STAGE}),
+        frozenset({NodeType.DISEASE, NodeType.CLINICAL_FORM,
+                   NodeType.DISEASE_COURSE_STAGE}),
     ),
     EdgeType.PRECEDES: (
         frozenset({NodeType.DISEASE_COURSE_STAGE}),
@@ -168,8 +181,8 @@ EDGE_TYPE_CONSTRAINTS: dict[
     # Episode is allowed as source: CSV input records the treatment
     # given in that episode (Day 7); anchors use ClinicalForm (Day 6).
     EdgeType.TREATED_BY: (
-        frozenset({NodeType.CLINICAL_FORM, NodeType.EPISODE,
-                   NodeType.DISEASE_COURSE_STAGE}),
+        frozenset({NodeType.DISEASE, NodeType.CLINICAL_FORM,
+                   NodeType.EPISODE, NodeType.DISEASE_COURSE_STAGE}),
         frozenset({NodeType.TREATMENT}),
     ),
     EdgeType.ASSOCIATED_WITH: (None, None),

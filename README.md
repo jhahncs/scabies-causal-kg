@@ -106,6 +106,11 @@ python3 main.py --panderm-encode IMAGE --checkpoint PATH --upstream-repo PATH --
 원본 임베딩 벡터는 KG 밖 JSON 파일로 저장하고 KG에는 메타데이터만 남긴다.
 자세한 내용은 `reports/2026-12-22-day12.md`.
 
+노드 타입 분리 (Day 17): OptimusKG `DIS`는 `Disease`, `EXP`는 `Exposure`로
+매핑한다. 질병 자체(옴)와 임상형(일반/딱지옴), 일반 노출과 진드기 유래
+요인(`MiteFactor`)을 같은 타입으로 접지 않는다. 자세한 내용은
+`reports/2026-12-27-day17.md`.
+
 ## 현재 구조
 
 - `scabies_kg/schema.py` — 노드/간선 타입, 온톨로지 순서 tier, 관측·증거·인과 간선 구분

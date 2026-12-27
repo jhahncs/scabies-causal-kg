@@ -29,13 +29,16 @@ class TestScabiesAnchor(unittest.TestCase):
     def test_scabies_node_is_local_not_optimuskg(self):
         kg, _summary = build_anchored_sample_graph()
         node = kg.nodes[SCABIES_NODE_ID]
-        self.assertEqual(node.type, NodeType.CLINICAL_FORM)
+        # Disease since Day 17; ordinary scabies is its clinical form.
+        self.assertEqual(node.type, NodeType.DISEASE)
+        self.assertEqual(kg.nodes["FORM_ORDINARY"].type,
+                         NodeType.CLINICAL_FORM)
         self.assertFalse(node.properties["optimuskg_present"])
         self.assertIsNone(node.properties["ontology_id"])
 
     def test_anchor_nodes_keep_optimuskg_ids_and_types(self):
         kg, _summary = build_anchored_sample_graph()
-        self.assertEqual(kg.nodes[MITE].type, NodeType.CLINICAL_FORM)
+        self.assertEqual(kg.nodes[MITE].type, NodeType.DISEASE)
         self.assertEqual(kg.nodes[MITE].properties["optimuskg_id"], "MONDO_0004389")
         self.assertEqual(kg.nodes[HP_TEST].type, NodeType.VISUAL_PHENOTYPE)
         self.assertEqual(kg.nodes[PERMETHRIN].type, NodeType.TREATMENT)
@@ -81,7 +84,7 @@ class TestScabiesAnchor(unittest.TestCase):
         kg = KnowledgeGraph()
         # As if the mite-infestation node came from a real subgraph.
         kg.add_node(
-            Node(MITE, NodeType.CLINICAL_FORM, "mite infestation",
+            Node(MITE, NodeType.DISEASE, "mite infestation",
                  {"optimuskg_id": "MONDO_0004389", "from_subgraph": True})
         )
         summary = merge_scabies_anchor(kg)

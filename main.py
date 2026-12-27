@@ -200,14 +200,18 @@ def run_panderm_encode(image, variant, checkpoint, upstream, device, embedding_o
 def run_anchored() -> None:
     kg, summary = build_anchored_sample_graph()
     print(f"Anchored sample graph: {kg.summary()}")
-    print(f"Local scabies node: {SCABIES_NODE_ID} (not in OptimusKG, Day 4)")
+    print(f"Local scabies node: {SCABIES_NODE_ID} "
+          f"({kg.nodes[SCABIES_NODE_ID].type.value}, not in OptimusKG, Day 4; "
+          "Disease vs ClinicalForm separated Day 17)")
     print("Anchor edges (associations / treated_by, not causal claims):")
     for edge in kg.edges:
         if edge.source == SCABIES_NODE_ID or edge.target == SCABIES_NODE_ID:
             relation = edge.properties.get("relation", edge.type.value)
             print(
-                f"  {kg.nodes[edge.source].label} -{relation}-> "
-                f"{kg.nodes[edge.target].label}"
+                f"  {kg.nodes[edge.source].label} "
+                f"({kg.nodes[edge.source].type.value}) -{relation}-> "
+                f"{kg.nodes[edge.target].label} "
+                f"({kg.nodes[edge.target].type.value})"
             )
 
     warnings = kg.validate_causal_direction()

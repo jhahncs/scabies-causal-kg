@@ -30,15 +30,20 @@ from .graph import KnowledgeGraph
 from .schema import Edge, EdgeType, Node, NodeType
 
 # OptimusKG node label code -> our schema node type.
+# Day 17 (Claude backlog #2): DIS and EXP get their own types instead
+# of being folded into ClinicalForm/MiteFactor. A disease is not a
+# clinical form of itself, and a generic exposure is not evidence of a
+# mite-derived factor; folding them in would let association neighbors
+# masquerade as mechanism nodes in path search and type checks.
 OPTIMUSKG_NODE_TYPE_MAP: dict[str, NodeType] = {
-    "DIS": NodeType.CLINICAL_FORM,      # Disease
+    "DIS": NodeType.DISEASE,            # Disease
     "GEN": NodeType.HOST_GENE,          # Gene
     "PHE": NodeType.VISUAL_PHENOTYPE,   # Phenotype
     "BPO": NodeType.PATHWAY,            # Biological Process
     "PWY": NodeType.PATHWAY,            # Pathway
     "ANA": NodeType.BODY_SITE,          # Anatomy
     "DRG": NodeType.TREATMENT,          # Drug
-    "EXP": NodeType.MITE_FACTOR,        # Exposure
+    "EXP": NodeType.EXPOSURE,           # Exposure
     # MFN (Molecular Function) and CCO (Cellular Component) are skipped
     # until our schema needs them.
 }

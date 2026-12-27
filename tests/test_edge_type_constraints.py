@@ -55,7 +55,8 @@ class TestEdgeTypeConstraints(unittest.TestCase):
             NodeType.DISEASE_COURSE_STAGE).validate_edge_types()), 1)
 
     def test_associated_with_is_unconstrained(self):
-        # OptimusKG associations span all mapped types (backlog #2 open).
+        # OptimusKG associations span all mapped types, including the
+        # Disease/Exposure types separated out on Day 17 (backlog #2).
         kg = graph_with(NodeType.EPISODE, EdgeType.ASSOCIATED_WITH,
                         NodeType.TREATMENT)
         self.assertEqual(kg.validate_edge_types(), [])

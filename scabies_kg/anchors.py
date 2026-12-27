@@ -124,7 +124,9 @@ def merge_scabies_anchor(kg: KnowledgeGraph) -> dict[str, Any]:
 
     scabies = Node(
         SCABIES_NODE_ID,
-        NodeType.CLINICAL_FORM,
+        # Disease, not ClinicalForm (Day 17): ordinary/crusted scabies
+        # are clinical forms of this node, not synonyms for it.
+        NodeType.DISEASE,
         "Scabies (local node, not in OptimusKG)",
         {
             "provenance": "local_anchor_day6",
