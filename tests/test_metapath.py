@@ -45,11 +45,20 @@ class MetapathTest(unittest.TestCase):
         self.assertEqual(len(protease), 1)
         self.assertAlmostEqual(protease[0].score, 0.7)
         self.assertEqual(protease[0].direction_consistency, 1.0)
-        # literature + literature scores a full 1.0.
+        # The complement-inhibitor edge was flagged unverified on
+        # 2026-12-27 (no source links a mite complement inhibitor to Th17),
+        # so its path now scores unverified + literature: mean 0.6.
         complement = rank_candidate_paths(
             kg, "MITE_COMPLEMENT_INHIBITOR", "PHENO_PAPULE"
         )
-        self.assertAlmostEqual(complement[0].score, 1.0)
+        self.assertAlmostEqual(complement[0].score, 0.6)
+        # The arginine-kinase path is literature-backed on both edges and
+        # therefore ranks above it.
+        arginine = rank_candidate_paths(
+            kg, "MITE_ARGININE_KINASE", "PHENO_PAPULE"
+        )
+        self.assertAlmostEqual(arginine[0].score, 1.0)
+        self.assertGreater(arginine[0].score, complement[0].score)
 
     def test_missing_evidence_is_neutral_and_flagged(self):
         kg = build_sample_graph()
