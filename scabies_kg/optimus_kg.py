@@ -49,6 +49,15 @@ OPTIMUSKG_NODE_TYPE_MAP: dict[str, NodeType] = {
 }
 
 
+def node_internal_id(label: str, optimuskg_id: str) -> str:
+    """Our internal id for an OptimusKG node: ``optimuskg:<label>:<id>``.
+
+    Single source of truth for the id format, so the loader and the
+    scabies anchors (scabies_kg.anchors) cannot drift apart.
+    """
+    return f"optimuskg:{label}:{optimuskg_id}"
+
+
 def _properties_dict(raw: Any) -> dict[str, Any]:
     if isinstance(raw, dict):
         return raw
@@ -295,7 +304,7 @@ def _extract_subgraph_with_stats(
         mapped = OPTIMUSKG_NODE_TYPE_MAP.get(str(row.get("label", "")))
         if mapped is None:
             return None
-        internal_id = f"optimuskg:{row.get('label')}:{node_id}"
+        internal_id = node_internal_id(str(row.get("label", "")), node_id)
         if internal_id not in kg.nodes:
             kg.add_node(
                 Node(

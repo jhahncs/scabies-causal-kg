@@ -25,7 +25,7 @@ from __future__ import annotations
 from typing import Any
 
 from .graph import KnowledgeGraph
-from .optimus_kg import OPTIMUSKG_NODE_TYPE_MAP
+from .optimus_kg import OPTIMUSKG_NODE_TYPE_MAP, node_internal_id
 from .sample_data import build_sample_graph
 from .schema import Edge, EdgeType, Node, NodeType
 
@@ -80,7 +80,7 @@ ANCHOR_NODES: list[dict[str, str]] = [
 
 def anchor_node_id(label: str, optimuskg_id: str) -> str:
     """Internal id matching the OptimusKG loader's node ids."""
-    return f"optimuskg:{label}:{optimuskg_id}"
+    return node_internal_id(label, optimuskg_id)
 
 
 def _ensure_node(kg: KnowledgeGraph, node: Node) -> bool:
