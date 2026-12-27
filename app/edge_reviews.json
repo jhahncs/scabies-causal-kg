@@ -1,0 +1,12 @@
+{
+  "_comment": "Edge-level literature review notes. Each entry points at a section of paper/manuscript.md; the app shows that section's text and its numbered references as written there. Add an entry only when the manuscript (or a merged review in the repo) states the finding. Never add a claim or a source here that the repo does not contain.",
+  "reviews": [
+    {
+      "source": "MITE_COMPLEMENT_INHIBITOR",
+      "target": "TH17",
+      "type": "modulates",
+      "status": "unsupported",
+      "manuscript_heading": "### 4.6"
+    }
+  ]
+}

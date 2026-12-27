@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>옴 인과 지식그래프 열람기 (연구용 시제품)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="disclaimer" role="alert">
+  <strong>연구용 시제품입니다. 임상 의사결정 도구가 아닙니다.</strong>
+  이 화면은 지식그래프와 그 인용 문헌이 말하는 내용을 보여줄 뿐이며, 진단이나 치료 권고가 아닙니다.
+  현재 그래프는 <strong>합성 예시 데이터</strong>이고 실제 환자 데이터는 쓰이지 않았습니다.
+</div>
+
+<header>
+  <h1>옴(scabies) 인과 지식그래프 열람기</h1>
+  <p class="meta" id="meta">데이터를 불러오는 중…</p>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="graph" class="active">그래프 탐색</button>
+    <button role="tab" data-tab="edges">근거 표</button>
+    <button role="tab" data-tab="ontology">온톨로지 매핑</button>
+    <button role="tab" data-tab="about">이 앱에 대해</button>
+  </nav>
+</header>
+
+<main>
+  <section id="tab-graph" class="tab-panel active">
+    <aside class="sidebar">
+      <label for="search" class="sr-only">검색</label>
+      <input id="search" type="search" placeholder="소견·요인·온톨로지 ID 검색 (예: papule, Th17, MONDO:0004525)">
+      <div id="node-list"></div>
+      <div class="legend">
+        <h3>간선 종류</h3>
+        <div><span class="swatch mechanism"></span>기전(인과 가설)</div>
+        <div><span class="swatch evidence"></span>증거(관측 → 원인 추정)</div>
+        <div><span class="swatch observation"></span>관측·기록(인과 아님)</div>
+        <div><span class="swatch association"></span>연관(인과 아님)</div>
+        <div><span class="swatch unsupported"></span>문헌 점검에서 근거 확인 안 됨</div>
+      </div>
+    </aside>
+    <div class="canvas-wrap">
+      <svg id="graph" role="img" aria-label="지식그래프 그림"></svg>
+      <p class="hint">노드나 간선을 누르면 오른쪽에 근거가 나옵니다. 왼쪽에서 오른쪽으로 갈수록 온톨로지 순서(원인 → 소견 → 질병)입니다.</p>
+    </div>
+    <aside class="detail" id="detail">
+      <p class="placeholder">왼쪽 목록이나 그림에서 노드를 고르세요. 예: <a href="#node=PHENO_PAPULE">Papule with excoriation</a></p>
+    </aside>
+  </section>
+
+  <section id="tab-edges" class="tab-panel">
+    <div class="filters" id="edge-filters"></div>
+    <table class="data" id="edge-table"></table>
+  </section>
+
+  <section id="tab-ontology" class="tab-panel">
+    <p id="ontology-summary"></p>
+    <table class="data" id="ontology-table"></table>
+  </section>
+
+  <section id="tab-about" class="tab-panel prose">
+    <h2>이 앱은 무엇인가요</h2>
+    <p>저장소 <code>scabies-causal-kg</code>의 옴 인과 지식그래프를 열람하는 연구용 화면입니다. 피부 소견이나 진드기 요인을 찾아, 그 노드로 이어지는 기전 경로와 각 간선의 근거(근거 라벨, 문헌 점검 결과, 인용 문헌의 PMID·DOI)를 확인할 수 있습니다.</p>
+    <h2>무엇이 아닌가요</h2>
+    <ul>
+      <li>진단 도구, 치료 권고, 임상 의사결정 지원 도구가 아닙니다.</li>
+      <li>현재 그래프는 설계 검증용 <strong>합성 예시</strong>(노드 18·간선 17)입니다. 통계적 의미가 없고, 실제 환자 데이터는 쓰이지 않았습니다.</li>
+      <li>기전 간선의 "문헌 라벨"은 연구자가 붙인 분류일 뿐, 그 자체로 출처 확인이 아닙니다. 간선에 PMID나 DOI가 붙어 있지 않으면 화면에 그렇게 표시합니다.</li>
+      <li>경로 점수는 저장소의 메타패스 순위화(근거 라벨 강도 평균 × 방향 일관성)를 그대로 계산한 것으로, 검증 우선순위 초안일 뿐 인과 판정이 아닙니다.</li>
+    </ul>
+    <h2>데이터는 어디서 오나요</h2>
+    <ul>
+      <li>그래프: <code>python3 main.py --anchored</code>와 같은 앵커 병합 그래프(<code>scabies_kg/</code>)</li>
+      <li>온톨로지 ID: <code>mappings/ontology_mappings.csv</code>의 verified 행만 노드에 붙입니다.</li>
+      <li>문헌 점검: <code>paper/manuscript.md</code>의 해당 절 본문과 참고문헌 번호를 그대로 옮깁니다(<code>app/edge_reviews.json</code>이 어느 간선이 어느 절인지만 가리킵니다).</li>
+    </ul>
+    <p>이 앱은 저장소에 없는 간선, 주장, 출처를 추가하지 않습니다.</p>
+  </section>
+</main>
+
+<script src="generated/kg.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
