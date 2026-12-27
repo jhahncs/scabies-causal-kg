@@ -67,12 +67,38 @@ class BuildDataTest(unittest.TestCase):
         # The repo's KG edges carry no PMID/DOI today; the viewer must
         # say so rather than fill one in.
         kg, _ = build_anchored_sample_graph()
-        repo_has_ids = any(
-            any(k in e.properties for k in ("pmid", "pmids", "doi", "dois"))
+        keys = build_data.PMID_KEYS + build_data.DOI_KEYS
+        repo_ids = {
+            (e.source, e.type.value, e.target): sorted(
+                str(e.properties[k]) for k in keys if e.properties.get(k)
+            )
             for e in kg.edges
-        )
-        app_has_ids = any(e["has_source_ids"] for e in self.data["edges"])
-        self.assertEqual(app_has_ids, repo_has_ids)
+        }
+        for edge in self.data["edges"]:
+            shown = sorted(edge["source_ids"]["pmid"] + edge["source_ids"]["doi"])
+            stored = repo_ids[(edge["source"], edge["type"], edge["target"])]
+            # Each shown id must be stored on that same edge in the repo.
+            for value in shown:
+                self.assertTrue(any(value in s for s in stored), (edge["key"], value))
+            self.assertEqual(edge["has_source_ids"], bool(stored))
+
+    def test_collect_ids_reads_repo_property_names(self) -> None:
+        props = {"source_pmid": "36451837", "source_doi": "10.3389/fimmu.2022.1035729",
+                 "pmids": ["25730203", "36451837"]}
+        self.assertEqual(build_data.collect_ids(props, build_data.PMID_KEYS),
+                         ["36451837", "25730203"])
+        self.assertEqual(build_data.collect_ids(props, build_data.DOI_KEYS),
+                         ["10.3389/fimmu.2022.1035729"])
+        self.assertEqual(build_data.collect_ids({}, build_data.PMID_KEYS), [])
+
+    def test_evidence_status_flag_marks_edge_unsupported(self) -> None:
+        for edge in self.data["edges"]:
+            status = edge["evidence_status"] or ""
+            if status.startswith("unsupported"):
+                self.assertTrue(edge["flagged_unsupported"])
+        key = "MITE_COMPLEMENT_INHIBITOR|modulates|TH17"
+        edge = next(e for e in self.data["edges"] if e["key"] == key)
+        self.assertTrue(edge["flagged_unsupported"])
 
     def test_unsupported_edge_review_comes_from_manuscript(self) -> None:
         key = "MITE_COMPLEMENT_INHIBITOR|modulates|TH17"

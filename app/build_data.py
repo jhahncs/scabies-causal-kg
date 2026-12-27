@@ -88,7 +88,20 @@ EVIDENCE_TYPE_KO = {
     "candidate": "후보",
     "image": "이미지 관측",
     "recorded_label": "기록된 라벨",
+    "unverified": "미확인",
 }
+
+# evidence_status values the repo puts on edges (review PR #5 and later).
+EVIDENCE_STATUS_KO = {
+    "unsupported_pending_review": "근거 확인 안 됨 (검토 대기)",
+    "supported_in_vitro": "시험관 연구로 지지",
+    "association_only": "연관만 확인 (인과 방향 미확인)",
+}
+
+# Edge property names that may carry source identifiers. Only values the
+# repo actually put on an edge are shown; nothing is looked up or filled in.
+PMID_KEYS = ("source_pmid", "source_pmids", "pmid", "pmids")
+DOI_KEYS = ("source_doi", "source_dois", "doi", "dois")
 
 
 def edge_category(edge_type: EdgeType) -> str:
@@ -101,6 +114,21 @@ def edge_category(edge_type: EdgeType) -> str:
     if edge_type in CAUSAL_EDGES:
         return "mechanism"
     raise ValueError(f"Unclassified edge type: {edge_type}")
+
+
+def collect_ids(props: dict, keys: tuple[str, ...]) -> list[str]:
+    """Identifiers stored on the edge under any of keys, de-duplicated."""
+    found: list[str] = []
+    for k in keys:
+        value = props.get(k)
+        if not value:
+            continue
+        items = value if isinstance(value, (list, tuple)) else re.split(r"[,;\s]+", str(value))
+        for item in items:
+            item = str(item).strip()
+            if item and item not in found:
+                found.append(item)
+    return found
 
 
 def node_provenance(node_id: str, sample_ids: set[str]) -> str:
@@ -256,6 +284,10 @@ def build() -> dict:
             "references": numbers,
         }
     unsupported = {k for k, r in reviews.items() if r["status"] == "unsupported"}
+    unsupported |= {
+        edge_key(e.source, e.target, e.type.value) for e in kg.edges
+        if str(e.properties.get("evidence_status", "")).startswith("unsupported")
+    }
 
     nodes = []
     for node in kg.nodes.values():
@@ -277,9 +309,15 @@ def build() -> dict:
         ev = props.get("evidence_type")
         source_ids = {
             # A PMID/DOI is shown only if the repo put one on the edge.
-            "pmid": props.get("pmid") or props.get("pmids"),
-            "doi": props.get("doi") or props.get("dois"),
+            "pmid": collect_ids(props, PMID_KEYS),
+            "doi": collect_ids(props, DOI_KEYS),
         }
+        status = props.get("evidence_status")
+        review = reviews.get(key)
+        flagged_unsupported = bool(
+            (review and review["status"] == "unsupported")
+            or (status and str(status).startswith("unsupported"))
+        )
         edges.append({
             "key": key,
             "source": edge.source,
@@ -292,7 +330,10 @@ def build() -> dict:
             "evidence_type_ko": EVIDENCE_TYPE_KO.get(ev, ev) if ev else None,
             "source_ids": source_ids,
             "has_source_ids": bool(source_ids["pmid"] or source_ids["doi"]),
-            "review": reviews.get(key),
+            "evidence_status": status,
+            "evidence_status_ko": EVIDENCE_STATUS_KO.get(status, status) if status else None,
+            "flagged_unsupported": flagged_unsupported,
+            "review": review,
             "properties": props,
         })
 
@@ -358,7 +399,8 @@ def main() -> None:
     print(f"Built {js_path.relative_to(REPO_ROOT)} and "
           f"{json_path.relative_to(REPO_ROOT)}: nodes={c['nodes']}, "
           f"edges={c['edges']}, mechanism paths={len(data['mechanism_paths'])}, "
-          f"reviewed edges={sum(1 for e in data['edges'] if e['review'])}")
+          f"reviewed edges={sum(1 for e in data['edges'] if e['review'])}, "
+          f"edges with PMID/DOI={sum(1 for e in data['edges'] if e['has_source_ids'])}")
 
 
 if __name__ == "__main__":

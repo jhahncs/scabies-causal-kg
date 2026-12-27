@@ -187,7 +187,7 @@
     D.edges.forEach((e) => {
       const a = positions.get(e.source), b = positions.get(e.target);
       if (!a || !b) return;
-      const unsupported = e.review && e.review.status === "unsupported";
+      const unsupported = e.flagged_unsupported;
       const cls = unsupported ? "unsupported" : e.category;
       let x1, y1, x2, y2;
       if (a.x === b.x) { // same column: loop out to the right
@@ -255,7 +255,8 @@
   function edgeRow(e, otherEnd) {
     const badges = [`<span class="badge cat-${e.category}">${esc(e.category_ko)}</span>`];
     if (e.evidence_type) badges.push(`<span class="badge">${esc(e.evidence_type_ko || e.evidence_type)}</span>`);
-    if (e.review && e.review.status === "unsupported") badges.push(`<span class="badge bad">근거 확인 안 됨</span>`);
+    if (e.flagged_unsupported) badges.push(`<span class="badge bad">근거 확인 안 됨</span>`);
+    if (e.has_source_ids) badges.push(`<span class="badge good">PMID·DOI 있음</span>`);
     return `<li>${edgeLink(e, relationText(e))} ${otherEnd} ${badges.join(" ")}</li>`;
   }
 
@@ -324,6 +325,7 @@
 
     html += `<h3>근거</h3><table class="props">` +
       `<tr><th>근거 라벨</th><td>${e.evidence_type ? esc(e.evidence_type_ko || e.evidence_type) + ` <span class="mono">(${esc(e.evidence_type)})</span>` : "없음"}</td></tr>` +
+      `<tr><th>근거 상태</th><td>${e.evidence_status ? `<span class="badge ${e.flagged_unsupported ? "bad" : ""}">${esc(e.evidence_status_ko || e.evidence_status)}</span> <span class="mono">(${esc(e.evidence_status)})</span>` : "기록 없음"}</td></tr>` +
       `<tr><th>출처 식별자</th><td>`;
     if (e.has_source_ids) {
       const ids = [];
@@ -379,12 +381,12 @@
   });
   function renderEdgeTable() {
     const rows = D.edges.filter((e) => activeCats.has(e.category));
-    edgeTable.innerHTML = `<thead><tr><th>출발</th><th>관계</th><th>도착</th><th>분류</th><th>근거 라벨</th><th>PMID·DOI</th><th>문헌 점검</th></tr></thead><tbody>` +
-      rows.map((e) => `<tr class="${e.review && e.review.status === "unsupported" ? "row-bad" : ""}">` +
+    edgeTable.innerHTML = `<thead><tr><th>출발</th><th>관계</th><th>도착</th><th>분류</th><th>근거 라벨</th><th>PMID·DOI</th><th>근거 상태·문헌 점검</th></tr></thead><tbody>` +
+      rows.map((e) => `<tr class="${e.flagged_unsupported ? "row-bad" : ""}">` +
         `<td>${nodeLink(e.source)}</td><td>${edgeLink(e, relationText(e))}</td><td>${nodeLink(e.target)}</td>` +
         `<td>${esc(e.category_ko)}</td><td>${esc(e.evidence_type_ko || e.evidence_type || "—")}</td>` +
-        `<td>${e.has_source_ids ? "있음" : "없음"}</td>` +
-        `<td>${e.review ? (e.review.status === "unsupported" ? "근거 확인 안 됨 (" + esc(e.review.manuscript_heading.split(" ")[0]) + ")" : esc(e.review.status)) : "—"}</td></tr>`).join("") +
+        `<td>${e.has_source_ids ? [].concat(e.source_ids.pmid.map((x) => "PMID " + esc(x)), e.source_ids.doi.map((x) => "doi:" + esc(x))).join("<br>") : "없음"}</td>` +
+        `<td>${[e.evidence_status ? esc(e.evidence_status_ko || e.evidence_status) : "", e.review ? "원고 " + esc(e.review.manuscript_heading.split(" ")[0]) + (e.review.status === "unsupported" ? ": 근거 확인 안 됨" : "") : ""].filter(Boolean).join("<br>") || "—"}</td></tr>`).join("") +
       `</tbody>`;
   }
 

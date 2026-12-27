@@ -29,7 +29,7 @@ assert.match(d.querySelector(".disclaimer").textContent, /임상 의사결정 �
 assert.strictEqual(d.querySelectorAll("svg .node").length, D.nodes.length);
 assert.strictEqual(d.querySelectorAll("svg .edge").length, D.edges.length);
 assert.strictEqual(d.querySelectorAll("svg .edge.unsupported").length,
-  D.edges.filter((e) => e.review && e.review.status === "unsupported").length);
+  D.edges.filter((e) => e.flagged_unsupported).length);
 
 const papule = go("node=PHENO_PAPULE");
 assert.match(papule, /이 노드로 이어지는 기전 경로/);
@@ -38,12 +38,22 @@ assert.match(papule, /인과 판정이 아닙니다/);
 
 const edge = go("edge=" + encodeURIComponent("MITE_COMPLEMENT_INHIBITOR|modulates|TH17"));
 assert.match(edge, /근거 확인 안 됨/);
-assert.match(edge, /PMID·DOI가 붙어 있지 않습니다/);
+if (!D.edges.find((e) => e.key === "MITE_COMPLEMENT_INHIBITOR|modulates|TH17").has_source_ids) {
+  assert.match(edge, /PMID·DOI가 붙어 있지 않습니다/);
+}
+
 assert.ok(d.querySelector('#detail a[href="https://pubmed.ncbi.nlm.nih.gov/24854034/"]'));
 
 const assoc = go("edge=" + encodeURIComponent("local:scabies|associated_with|optimuskg:DIS:MONDO_0004389"));
 assert.match(assoc, /기전\(인과\) 주장이 아닙니다/);
 
+// Every PMID stored on an edge must show up as a PubMed link on that edge.
+for (const e of D.edges.filter((x) => x.has_source_ids)) {
+  go("edge=" + encodeURIComponent(e.key));
+  for (const pmid of e.source_ids.pmid) {
+    assert.ok(d.querySelector(`#detail a[href="https://pubmed.ncbi.nlm.nih.gov/${pmid}/"]`), `PMID ${pmid} not shown on ${e.key}`);
+  }
+}
 assert.match(go("node=does-not-exist"), /찾지 못했습니다/);
 
 const search = d.getElementById("search");
