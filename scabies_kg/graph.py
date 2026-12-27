@@ -156,7 +156,15 @@ class KnowledgeGraph:
             return "(empty path)"
         parts = [self.nodes[path[0].source].label]
         for edge in path:
-            parts.append(f"-{edge.type.value}->")
+            # An OptimusKG association carries its curated relation in the
+            # edge properties; without it every such step reads the same
+            # ("associated_with") and the path says nothing about how the
+            # two nodes are related.
+            relation = edge.properties.get("optimuskg_relation")
+            label = edge.type.value
+            if relation:
+                label = f"{label}:{relation}"
+            parts.append(f"-{label}->")
             parts.append(self.nodes[edge.target].label)
         return " ".join(parts)
 

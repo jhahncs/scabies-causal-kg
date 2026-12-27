@@ -1,0 +1,41 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      # No dependency install step on purpose: the core KG code is plain
+      # Python, and CI must stay synthetic-data only (no weights, no
+      # downloads, no network lookups).
+      - name: Byte-compile
+        run: python -m compileall -q main.py scabies_kg tests
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Smoke run (synthetic sample)
+        run: python main.py
+      - name: Smoke run (schema constraints)
+        run: python main.py --validate-types
+      - name: Smoke run (anchored graph)
+        run: python main.py --anchored
+      - name: Smoke run (synthetic CSV)
+        run: python main.py --csv-dir examples/synthetic_csv
+      - name: Smoke run (ontology mapping)
+        run: python main.py --ontology-map
+      - name: Smoke run (metapath ranking)
+        run: python main.py --metapath

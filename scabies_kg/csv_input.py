@@ -22,6 +22,7 @@ into the public repo; see examples/synthetic_csv/.
 from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 
 from .burrow_geometry import burrow_geometry, compare_recorded_length
@@ -144,6 +145,9 @@ def _convert(table: str, column: str, raw: str, errors: list[str], where: str):
             return value
         if kind == "float":
             value = float(text)
+            if not math.isfinite(value):
+                errors.append(f"{where}: {column} must be a finite number, got {text!r}")
+                return None
             if column in _UNIT_INTERVAL and not 0.0 <= value <= 1.0:
                 errors.append(f"{where}: {column} must be in [0, 1], got {value}")
             if column == "itch_score" and not 0.0 <= value <= 10.0:
@@ -207,6 +211,25 @@ def read_tables(csv_dir: str | Path) -> dict[str, list[dict]]:
             seen_ids: set[str] = set()
             for line_no, raw_row in enumerate(reader, start=2):
                 where = f"{table}.csv line {line_no}"
+                # DictReader keys keep the header's original spacing, so
+                # strip them the same way as `columns`; otherwise a header
+                # like " episode_id" makes every row look empty.
+                extras = raw_row.pop(None, None)
+                raw_row = {
+                    (key.strip() if isinstance(key, str) else key): value
+                    for key, value in raw_row.items()
+                }
+                if extras:
+                    errors.append(
+                        f"{where}: {len(extras)} extra field(s) beyond the header "
+                        f"({', '.join(repr(str(e)) for e in extras[:3])})"
+                    )
+                missing = [c for c in columns if raw_row.get(c) is None]
+                if missing:
+                    errors.append(
+                        f"{where}: row is shorter than the header, missing "
+                        f"{', '.join(repr(c) for c in missing)}"
+                    )
                 row = {
                     column: _convert(table, column, raw_row.get(column) or "", errors, where)
                     for column in schema
@@ -234,6 +257,27 @@ def read_tables(csv_dir: str | Path) -> dict[str, list[dict]]:
                         )
                 rows.append(row)
             tables[table] = rows
+
+    # IDs become graph node ids directly, so they must be unique across
+    # tables too: an image_id equal to an episode_id used to reach
+    # build_graph_from_tables and fail there with a bare "Duplicate node
+    # id" instead of a validation error naming both rows.
+    owner_of_id: dict[str, str] = {}
+    for table in TABLE_SCHEMAS:
+        key = PRIMARY_KEYS[table]
+        for row in tables[table]:
+            value = row.get(key)
+            if value is None:
+                continue
+            previous = owner_of_id.get(value)
+            if previous is not None:
+                errors.append(
+                    f"{table}.csv: {key} {value!r} is already used as "
+                    f"{PRIMARY_KEYS[previous]} in {previous}.csv; IDs must be "
+                    "unique across tables"
+                )
+            else:
+                owner_of_id[value] = table
 
     for (table, column), ref_table in FOREIGN_KEYS.items():
         ref_ids = {r.get(PRIMARY_KEYS[ref_table]) for r in tables[ref_table]}
