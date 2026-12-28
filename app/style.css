@@ -122,3 +122,32 @@ table.data tr.row-bad td { background: #fdf3f2; }
 .filters { margin-bottom: 10px; }
 .filters label { margin-right: 12px; }
 .prose { max-width: 780px; background: var(--panel); }
+
+/* Photo marking (2026-12-28) */
+.photo-notice { background: #fff8e6; border: 1px solid #f0d58a; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-bottom: 12px; }
+.photo-layout { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .photo-layout { grid-template-columns: 1fr; } }
+.photo-pane, .photo-side { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.photo-side { position: sticky; top: 48px; max-height: calc(100vh - 64px); overflow: auto; }
+.photo-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.file-btn { display: inline-block; background: var(--mechanism); color: #fff; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+.file-btn input { display: none; }
+.photo-controls button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font: inherit; cursor: pointer; }
+.photo-controls button:disabled { opacity: .5; cursor: default; }
+.photo-stage { position: relative; display: inline-block; min-height: 260px; min-width: 100%; border: 2px dashed var(--line); border-radius: 8px; background: var(--bg); }
+.photo-stage.drag { border-color: var(--mechanism); }
+.photo-stage img { display: block; max-width: 100%; max-height: 75vh; cursor: crosshair; margin: 0 auto; }
+.photo-stage .placeholder { text-align: center; padding: 100px 10px; margin: 0; }
+.marker { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid #fff; background: var(--bad); color: #fff; font-weight: 700; font-size: 12px; cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.4); padding: 0; }
+.marker.sel { background: var(--mechanism); box-shadow: 0 0 0 3px rgba(31,78,121,.35); }
+.marker-list { padding-left: 0; list-style: none; margin: 0 0 8px; }
+.marker-list li { padding: 2px 0; }
+.marker-list li.sel a { font-weight: 700; }
+.field { display: block; margin: 6px 0; font-size: 13px; }
+.field select { display: block; width: 100%; margin-top: 2px; padding: 5px; font: inherit; }
+.link-btn { border: 0; background: none; color: var(--bad); padding: 0; font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.ev-block { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 8px; }
+.ev-block h4, .ev-node h4 { margin: 6px 0 4px; font-size: 14px; }
+.ev-node { background: var(--bg); border-radius: 6px; padding: 4px 8px; margin: 6px 0; }

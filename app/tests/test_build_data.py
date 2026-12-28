@@ -163,6 +163,33 @@ class BuildDataTest(unittest.TestCase):
             finally:
                 build_data.REVIEWS = original
 
+    def test_photo_choices_link_only_to_existing_nodes(self) -> None:
+        photo = self.data["photo"]
+        nodes = {n["id"]: n for n in self.data["nodes"]}
+        terms = {r["local_term"] for r in photo["findings"]}
+        self.assertNotIn("pruritus", terms)
+        self.assertNotIn("positive skin scabies test", terms)
+        self.assertIn("burrow track", terms)
+        mapping_terms = {r["local_term"] for r in self.data["ontology_mappings"]}
+        for row in photo["findings"] + photo["body_sites"]:
+            self.assertIn(row["local_term"], mapping_terms)
+            for node_id in row["matched_node_ids"]:
+                self.assertEqual(nodes[node_id]["type"], row["node_type"])
+        papule = next(r for r in photo["findings"] if r["local_term"] == "papule")
+        self.assertEqual(papule["matched_node_ids"], ["PHENO_PAPULE"])
+        nodule = next(r for r in photo["findings"] if r["local_term"] == "nodule")
+        self.assertEqual(nodule["matched_node_ids"], [])
+
+    def test_photo_never_leaves_the_browser(self) -> None:
+        js = (APP_DIR / "app.js").read_text(encoding="utf-8")
+        for forbidden in ("fetch(", "XMLHttpRequest", "sendBeacon", "localStorage",
+                          "sessionStorage", "indexedDB", "WebSocket", "FileReader"):
+            self.assertNotIn(forbidden, js)
+        html = (APP_DIR / "index.html").read_text(encoding="utf-8")
+        self.assertIn("어디에도 업로드·저장되지 않습니다", html)
+        self.assertIn("자동으로 판독하지 않습니다", html)
+        self.assertNotIn("<form", html)
+
     def test_written_js_is_valid_payload(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             json_path, js_path = build_data.write(self.data, Path(tmp))

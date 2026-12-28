@@ -405,7 +405,169 @@
       `<td class="small">${esc(r.source)}${r.note ? "<br>" + esc(r.note) : ""}</td></tr>`).join("") +
     `</tbody>`;
 
+
+  // ------------------------------------------------------------ photo marking
+  // The photo stays in this browser: it is shown from a local object URL,
+  // never read into the data, sent, or stored. Markers live in memory only.
+  const P = D.photo || { findings: [], body_sites: [] };
+  const photoInput = document.getElementById("photo-input");
+  const photoImg = document.getElementById("photo-img");
+  const photoStage = document.getElementById("photo-stage");
+  const photoEmpty = document.getElementById("photo-empty");
+  const photoClear = document.getElementById("photo-clear");
+  const markerListEl = document.getElementById("marker-list");
+  const markerEditorEl = document.getElementById("marker-editor");
+  const markerEvidenceEl = document.getElementById("marker-evidence");
+  let photoUrl = null;
+  let markers = []; // {n, x, y, finding, site}
+  let selected = null;
+  let nextN = 1;
+
+  function loadPhoto(file) {
+    if (!file || !/^image\//.test(file.type)) return;
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = URL.createObjectURL(file);
+    photoImg.src = photoUrl;
+    photoImg.hidden = false;
+    photoEmpty.hidden = true;
+    markers = []; selected = null; nextN = 1;
+    renderMarkers();
+  }
+  photoInput.addEventListener("change", () => loadPhoto(photoInput.files[0]));
+  photoStage.addEventListener("dragover", (ev) => { ev.preventDefault(); photoStage.classList.add("drag"); });
+  photoStage.addEventListener("dragleave", () => photoStage.classList.remove("drag"));
+  photoStage.addEventListener("drop", (ev) => {
+    ev.preventDefault(); photoStage.classList.remove("drag");
+    if (ev.dataTransfer && ev.dataTransfer.files[0]) loadPhoto(ev.dataTransfer.files[0]);
+  });
+  photoImg.addEventListener("click", (ev) => {
+    const r = photoImg.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const m = {
+      n: nextN++,
+      x: Math.min(100, Math.max(0, ((ev.clientX - r.left) / r.width) * 100)),
+      y: Math.min(100, Math.max(0, ((ev.clientY - r.top) / r.height) * 100)),
+      finding: "", site: "",
+    };
+    markers.push(m); selected = m.n;
+    renderMarkers();
+  });
+  photoClear.addEventListener("click", () => { markers = []; selected = null; nextN = 1; renderMarkers(); });
+
+  function findingRow(term) { return P.findings.find((f) => f.local_term === term); }
+  function siteRow(term) { return P.body_sites.find((f) => f.local_term === term); }
+  function choiceLabel(r) { return r.local_term + (r.ontology_id ? ` (${r.ontology_id})` : ""); }
+
+  function renderMarkers() {
+    photoClear.disabled = !markers.length;
+    photoStage.querySelectorAll(".marker").forEach((el) => el.remove());
+    markers.forEach((m) => {
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "marker" + (m.n === selected ? " sel" : "");
+      dot.style.left = m.x + "%"; dot.style.top = m.y + "%";
+      dot.textContent = m.n;
+      dot.setAttribute("aria-label", `병변 표시 ${m.n}`);
+      dot.addEventListener("click", (ev) => { ev.stopPropagation(); selected = m.n; renderMarkers(); });
+      photoStage.appendChild(dot);
+    });
+    markerListEl.innerHTML = markers.length ? markers.map((m) => {
+      const f = findingRow(m.finding), st = siteRow(m.site);
+      return `<li class="${m.n === selected ? "sel" : ""}"><a href="#" data-n="${m.n}">${m.n}. ` +
+        `${esc(f ? f.local_term : "소견 미선택")} · ${esc(st ? st.local_term : "부위 미선택")}</a></li>`;
+    }).join("") : `<li class="small">아직 표시가 없습니다.</li>`;
+    markerListEl.querySelectorAll("a[data-n]").forEach((a) => a.addEventListener("click", (ev) => {
+      ev.preventDefault(); selected = Number(a.dataset.n); renderMarkers();
+    }));
+    renderEditor();
+  }
+
+  function renderEditor() {
+    const m = markers.find((x) => x.n === selected);
+    if (!m) { markerEditorEl.innerHTML = ""; markerEvidenceEl.innerHTML = ""; return; }
+    const opt = (rows, cur) => `<option value="">고르세요</option>` + rows.map((r) =>
+      `<option value="${esc(r.local_term)}"${r.local_term === cur ? " selected" : ""}>${esc(choiceLabel(r))}</option>`).join("");
+    markerEditorEl.innerHTML =
+      `<h3>표시 ${m.n} <span class="small">(사진 안 위치 가로 ${m.x.toFixed(0)}% · 세로 ${m.y.toFixed(0)}%)</span></h3>` +
+      `<label class="field">소견<select id="m-finding">${opt(P.findings, m.finding)}</select></label>` +
+      `<label class="field">신체 부위<select id="m-site">${opt(P.body_sites, m.site)}</select></label>` +
+      `<button type="button" id="m-delete" class="link-btn">이 표시 지우기</button>`;
+    document.getElementById("m-finding").addEventListener("change", (ev) => { m.finding = ev.target.value; renderMarkers(); });
+    document.getElementById("m-site").addEventListener("change", (ev) => { m.site = ev.target.value; renderMarkers(); });
+    document.getElementById("m-delete").addEventListener("click", () => {
+      markers = markers.filter((x) => x.n !== m.n); selected = null; renderMarkers();
+    });
+    renderEvidence(m);
+  }
+
+  function ontologyLine(r) {
+    if (!r.ontology_id) return `<span class="badge warn">표준 온톨로지 용어 없음 (${esc(r.status)})</span>`;
+    return `<a href="${olsUrl(r.ontology_id)}" target="_blank" rel="noopener">${esc(r.ontology_id)}</a> ${esc(r.ontology_label || "")} ` +
+      `<span class="badge">${esc(r.mapping_relation)}</span> <span class="badge ${r.status === "verified" ? "good" : "warn"}">${esc(r.status)}</span>`;
+  }
+
+  function nodeEvidence(id) {
+    const n = nodesById.get(id);
+    const upstream = D.mechanism_paths.filter((x) => x.target === id);
+    const evidenceOut = D.edges.filter((e) => e.source === id && e.category === "evidence");
+    const consistent = D.edges.filter((e) => e.source === id && e.type === "consistent_with");
+    const pmids = new Map();
+    upstream.forEach((p) => p.edge_keys.forEach((k) => {
+      const e = edgesByKey.get(k);
+      if (e && e.has_source_ids) e.source_ids.pmid.forEach((x) => pmids.set(x, e));
+    }));
+    let html = `<div class="ev-node"><h4>${nodeLink(id)} <span class="badge">${esc(n.type_ko)}</span> ` +
+      `<span class="badge prov">${esc(PROVENANCE_KO[n.provenance] || n.provenance)}</span></h4>`;
+    if (upstream.length) {
+      html += `<p class="small">이 소견으로 이어지는 기전 경로 (점수는 검증 우선순위 초안, 인과 판정 아님)</p><ol class="paths">${upstream.map(pathItem).join("")}</ol>`;
+    } else {
+      html += `<p class="small">이 노드로 이어지는 기전 경로가 없습니다.</p>`;
+    }
+    if (evidenceOut.length) {
+      html += `<p class="small">이 관측이 가리키는 원인 (증거 간선, 인과 주장 아님)</p><ul class="edges">` +
+        evidenceOut.map((e) => edgeRow(e, "→ " + nodeLink(e.target))).join("") + `</ul>`;
+    }
+    if (consistent.length) {
+      html += `<p class="small">그래프에 기록된 일치 관계</p><ul class="edges">` +
+        consistent.map((e) => edgeRow(e, "→ " + nodeLink(e.target))).join("") + `</ul>`;
+    }
+    if (pmids.size) {
+      html += `<p class="small">경로 간선에 붙은 출처</p><ul class="edges">` + [...pmids.entries()].map(([pmid, e]) =>
+        `<li><a href="${pubmedUrl(pmid)}" target="_blank" rel="noopener">PMID ${esc(pmid)}</a> — ${edgeLink(e, label(e.source) + " → " + label(e.target))}` +
+        (e.evidence_status ? ` <span class="badge">${esc(e.evidence_status_ko || e.evidence_status)}</span>` : "") + `</li>`).join("") + `</ul>`;
+    } else if (upstream.length) {
+      html += `<p class="small">경로 간선에 PMID·DOI가 붙어 있지 않습니다.</p>`;
+    }
+    return html + `</div>`;
+  }
+
+  function renderEvidence(m) {
+    const f = findingRow(m.finding), st = siteRow(m.site);
+    let html = `<h3>근거</h3>`;
+    if (!f && !st) {
+      markerEvidenceEl.innerHTML = html + `<p class="small">소견과 부위를 고르면 지식그래프와 문헌이 말하는 내용이 여기에 나옵니다.</p>`;
+      return;
+    }
+    if (st) {
+      html += `<div class="ev-block"><h4>부위: ${esc(st.local_term)}</h4><p>${ontologyLine(st)}</p>` +
+        (st.matched_node_ids.length ? `<p class="small">그래프 노드: ${st.matched_node_ids.map(nodeLink).join(", ")}</p>`
+          : `<p class="small">현재 지식그래프에 이 부위 노드는 없습니다.</p>`) + `</div>`;
+    }
+    if (f) {
+      html += `<div class="ev-block"><h4>소견: ${esc(f.local_term)}</h4><p>${ontologyLine(f)}</p>`;
+      if (f.matched_node_ids.length) {
+        html += `<p class="small">이름이 일치하는 그래프 노드 ${f.matched_node_ids.length}개 (현재 그래프는 합성 예시)</p>` +
+          f.matched_node_ids.map(nodeEvidence).join("");
+      } else {
+        html += `<p class="note">현재 지식그래프에는 이 소견 노드가 없어 보여줄 경로나 근거가 없습니다.</p>`;
+      }
+      html += `</div>`;
+    }
+    markerEvidenceEl.innerHTML = html;
+  }
+
   // ------------------------------------------------------------ start
+  renderMarkers();
   renderList();
   drawGraph();
   renderEdgeTable();
