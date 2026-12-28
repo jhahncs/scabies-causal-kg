@@ -34,6 +34,10 @@ EVIDENCE_WEIGHTS: dict[str, float] = {
     "literature": 1.0,
     "transcriptome_candidate": 0.6,
     "candidate": 0.4,
+    # An edge kept in the graph while no source supports it: ranked below
+    # every graded type, and below the neutral weight an ungraded edge gets,
+    # so a flagged claim cannot carry a path to the top.
+    "unverified": 0.2,
 }
 NEUTRAL_EVIDENCE_WEIGHT = 0.5
 

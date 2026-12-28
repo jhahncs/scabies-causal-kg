@@ -7,8 +7,8 @@ from scabies_kg.graph import KnowledgeGraph
 class TestSampleGraph(unittest.TestCase):
     def test_sample_graph_builds(self):
         kg = build_sample_graph()
-        self.assertEqual(len(kg.nodes), 13)
-        self.assertEqual(len(kg.edges), 12)
+        self.assertEqual(len(kg.nodes), 14)
+        self.assertEqual(len(kg.edges), 13)
 
     def test_no_causal_direction_warnings(self):
         kg = build_sample_graph()

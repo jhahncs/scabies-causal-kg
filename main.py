@@ -303,6 +303,7 @@ def run_metapath() -> None:
     pairs = [
         ("MITE_PROTEASE", "PHENO_PAPULE"),
         ("MITE_COMPLEMENT_INHIBITOR", "PHENO_PAPULE"),
+        ("MITE_ARGININE_KINASE", "PHENO_PAPULE"),
         ("IL17A", "PHENO_PAPULE"),
         ("B001", "PHENO_PAPULE"),
     ]

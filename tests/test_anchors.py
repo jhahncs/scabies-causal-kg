@@ -61,9 +61,9 @@ class TestScabiesAnchor(unittest.TestCase):
 
     def test_merged_with_synthetic_episode(self):
         kg, summary = build_anchored_sample_graph()
-        self.assertEqual(len(kg.nodes), 13 + 5)
-        self.assertEqual(len(kg.edges), 12 + 5)  # 4 anchors + form link
-        self.assertEqual(summary["graph"], {"nodes": 18, "edges": 17})
+        self.assertEqual(len(kg.nodes), 14 + 5)
+        self.assertEqual(len(kg.edges), 13 + 5)  # 4 anchors + form link
+        self.assertEqual(summary["graph"], {"nodes": 19, "edges": 18})
         self.assertEqual(kg.validate_causal_direction(), [])
         # Burrow observation reaches the disease node and a treatment
         # through association edges (not a causal chain).
@@ -77,8 +77,8 @@ class TestScabiesAnchor(unittest.TestCase):
         again = merge_scabies_anchor(kg)
         self.assertEqual(again["added_nodes"], [])
         self.assertEqual(again["added_edges"], [])
-        self.assertEqual(len(kg.nodes), 18)
-        self.assertEqual(len(kg.edges), 17)
+        self.assertEqual(len(kg.nodes), 19)
+        self.assertEqual(len(kg.edges), 18)
 
     def test_existing_optimuskg_node_is_reused_not_overwritten(self):
         kg = KnowledgeGraph()
