@@ -163,3 +163,4 @@
 
 - 2026-12-25 Ahn 요청: 합성 이미지 파일 실제 생성. `examples/make_synthetic_images.py`로 `syn_i001~003.jpg`(512x512, SYNTHETIC 표시, 굴 자국은 polyline_xy 4배 확대) 생성해 `examples/synthetic_csv/images/`에 둠. 임상 이미지 아님, PanDerm 추론 경로 점검용. jpg는 바이너리라 GitHub 푸시 제외, 스크립트만 푸시.
 - 2026-12-27 Ahn 지시: GPU 서버는 Ahn이 직접 실행하고 결과를 전달하는 구조로 확정(Tailscale 직접 접속 안 함). `gpu_handoff/run_on_gpu.py`+`README.md` 추가: 환경 점검·단위 테스트·PanDerm preflight·합성 이미지 인코딩을 한 번에 실행해 `gpu_result_*/result.md`(붙여넣기용 요약, 민감정보·벡터 제외)와 result.json 생성. 로컬 검증 완료(torch 없음 환경에서 막힌 항목 기록하고 정상 종료, 테스트 101개 OK).
+- 2026-12-28 Ahn 지시: 방글이 기여를 Claude처럼 별도 계정 PR로. 전용 계정 `jhahncs-muse`를 만들어 저장소 collaborator로 추가하고 Muse에 연결함. 이후 옴 코드 작업은 `jhahncs-muse` 명의 브랜치+PR로 올리고 Ahn이 검토·병합한다.
