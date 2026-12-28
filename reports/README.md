@@ -16,5 +16,6 @@
 - [Day 15 — 2026-12-25 GitHub Actions 테스트 자동 실행](2026-12-25-day15.md)
 - [Day 16 — 2026-12-26 OptimusKG 로더 undirected 열 반영](2026-12-26-day16.md)
 - [Day 17 — 2026-12-27 Disease/Exposure 타입 분리](2026-12-27-day17.md)
+- [Day 18 — 2026-12-28 시간 축 위치 분리 (Claude 백로그 4번)](2026-12-28-day18.md)
 
 Day 1–3(2026-12-13) 보고는 `PROGRESS.md`에 기록돼 있다: Day 1 스키마와 합성 예시, Day 2 OptimusKG 로더(Ahn 정정 반영), Day 3 PanDerm 인터페이스.

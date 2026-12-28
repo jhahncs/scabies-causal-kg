@@ -139,8 +139,15 @@
 - 실행: `python3 main.py --anchored` → `local:scabies (Disease)`, `mite infestation (Disease)`, `Ordinary scabies (ClinicalForm) -clinical_form_of-> Scabies (Disease)`, 노드 18·간선 17, 경고 없음. 테스트 101개 통과 (신규 `tests/test_node_type_separation.py` 6개).
 - Ahn 결정 필요: 새로 생긴 결정은 없다. GPU 서버 접근 방식 확정 시 PanDerm 실제 추론이 다음 우선 후보로 남아 있다.
 
+## Day 18 — 2026-12-28 (시간 축 위치 분리, Claude 백로그 4번)
+- 시작 전 동기화: 원격 main이 `cfa06fc`로 앞서 있어 PR #4(검토 보완: CI 워크플로 복구, CSV 로더 검증 강화, 노드 ID 헬퍼 공유) 변경 파일 6개를 로컬에 먼저 반영했다(테스트 112개 통과). PR #2 논문 초안은 Ahn이 병합한 상태로 둔다. PR #5(Th17 근거 정리)·PR #6(연구 열람기)은 열려 있어 반영하지 않았고 병합은 Ahn 결정이다. 열린 이슈 0개.
+- 시간 축 의미를 분리했다: 노드 `phase`는 반응이 나타나는 시기, 간선 `time_phase`는 효과가 작용하는 시기. 보체 억제제 `time_phase=early` → Th17 `phase=late`는 모순이 아니라 시간 지연이다.
+- `schema.TIME_PHASES=("early","late")`와 `KnowledgeGraph.validate_time_phases()` 소프트 검사 추가: 모르는 값, 비인과 간선의 time_phase, 도착 phase보다 늦은 효과, 출발 phase보다 이른 효과를 경고한다.
+- 실행: `python3 main.py --validate-time` → 합성·앵커·CSV 그래프 모두 경고 0개, 어긋난 예시 경고 2개. 테스트 119개 통과 (신규 7개). Claude 백로그는 7번(PanDerm 실제 출력 형태, GPU 결과 대기)만 남았다.
+- Ahn 결정 필요: PR #5·#6 병합 여부, GPU 서버 실행 결과 전달.
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 18: GPU 서버에서 PanDerm Large 실제 추론 1회 확인(pooling·차원 검증, 접근 방식 확정 시) 또는 Claude 백로그 4번(시간 축 위치: 노드 phase와 간선 time_phase의 의미 분리·검사)
+- Day 19: GPU 결과 도착 시 PanDerm Large 실제 추론 검증(pooling·차원, 백로그 7번). 그 전에는 PR #5·#6 병합 결정에 따라 후속 정리.
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.

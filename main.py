@@ -377,6 +377,36 @@ def run_validate_types() -> None:
         print(f"  - {warning}")
 
 
+def run_validate_time() -> None:
+    print("Time-axis soft check (Day 18, Claude backlog #4).")
+    print("Node phase = when a response occurs; edge time_phase = when")
+    print("an effect acts. Early effect -> late response is a lag, not")
+    print("an inconsistency (sample: complement inhibitor early -> Th17 late).")
+    anchored, _ = build_anchored_sample_graph()
+    csv_graph, _ = load_csv_dir(
+        Path(__file__).parent / "examples" / "synthetic_csv")
+    for name, kg in (("sample", build_sample_graph()),
+                     ("anchored", anchored),
+                     ("synthetic CSV", csv_graph)):
+        warnings = kg.validate_time_phases()
+        print(f"  {name}: {kg.summary()}, "
+              f"{len(warnings)} time warning(s)")
+        for warning in warnings:
+            print(f"    - {warning}")
+    bad = KnowledgeGraph()
+    bad.add_node(Node("MITE", NodeType.MITE_FACTOR, "Mite factor",
+                      {"phase": "late"}))
+    bad.add_node(Node("INNATE", NodeType.IMMUNE_RESPONSE, "Innate response",
+                      {"phase": "early"}))
+    bad.add_edge(Edge("MITE", "INNATE", EdgeType.MODULATES,
+                      {"time_phase": "late"}))
+    bad.add_edge(Edge("MITE", "INNATE", EdgeType.ASSOCIATED_WITH,
+                      {"time_phase": "early"}))
+    print("Deliberately inconsistent timing (demonstration):")
+    for warning in bad.validate_time_phases():
+        print(f"  - {warning}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -422,6 +452,10 @@ def main() -> None:
         help="Soft edge-type node-type constraint check (Day 14)",
     )
     parser.add_argument(
+        "--validate-time", action="store_true",
+        help="Soft node phase vs edge time_phase check (Day 18)",
+    )
+    parser.add_argument(
         "--ontology-map", nargs="?", const="", default=None,
         help="Show HPO/UBERON/MONDO mapping table (optional CSV path)",
     )
@@ -435,6 +469,8 @@ def main() -> None:
                               args.upstream_repo, args.device)
     elif args.validate_types:
         run_validate_types()
+    elif args.validate_time:
+        run_validate_time()
     elif args.ols_lookup:
         run_ols_lookup()
     elif args.ols_review:

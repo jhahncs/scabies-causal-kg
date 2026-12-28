@@ -189,6 +189,20 @@ EDGE_TYPE_CONSTRAINTS: dict[
 }
 
 
+# Time axis (Day 18, Claude backlog #4). Two different placements, kept
+# apart on purpose:
+# - Node property "phase": when the thing itself characteristically
+#   occurs (design doc: ImmuneResponse phase early/late -- early immune
+#   suppression vs late inflammation).
+# - Edge property "time_phase": when the causal effect acts.
+# An early effect on a late-phase response is a forward lag, not an
+# inconsistency (early mite modulation, late Th17 inflammation). Only
+# the reverse -- an effect timed after its target's phase, or before
+# its source's phase -- is flagged by validate_time_phases().
+TIME_PHASES = ("early", "late")
+TIME_PHASE_ORDER = {phase: i for i, phase in enumerate(TIME_PHASES)}
+
+
 @dataclass(frozen=True)
 class Node:
     id: str

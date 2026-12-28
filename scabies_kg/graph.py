@@ -12,6 +12,7 @@ from .schema import (
     EDGE_TYPE_CONSTRAINTS,
     OBSERVATION_EDGES,
     TIER,
+    TIME_PHASE_ORDER,
     Edge,
     EdgeType,
     Node,
@@ -102,6 +103,59 @@ class KnowledgeGraph:
                     f"{target.id} ({target.type.value}): {edge.type.value} "
                     "target should be "
                     + "/".join(sorted(t.value for t in allowed_targets))
+                )
+        return warnings
+
+    def validate_time_phases(self) -> list[str]:
+        """Soft check (Day 18): node "phase" vs edge "time_phase".
+
+        Node phase says when a response occurs; edge time_phase says
+        when an effect acts. Early effect -> late response is a lag
+        and passes. Warnings only, for: unknown phase values, a
+        time_phase on a non-causal (observation/association/evidence)
+        edge, an effect timed after its target's phase, or before
+        its source's phase.
+        """
+        warnings: list[str] = []
+        for node in self.nodes.values():
+            phase = node.properties.get("phase")
+            if phase is not None and phase not in TIME_PHASE_ORDER:
+                warnings.append(
+                    f"{node.id}: unknown node phase {phase!r} "
+                    f"(expected one of {sorted(TIME_PHASE_ORDER)})"
+                )
+        for edge in self.edges:
+            time_phase = edge.properties.get("time_phase")
+            if time_phase is None:
+                continue
+            label = f"{edge.source} -{edge.type.value}-> {edge.target}"
+            if time_phase not in TIME_PHASE_ORDER:
+                warnings.append(
+                    f"{label}: unknown time_phase {time_phase!r} "
+                    f"(expected one of {sorted(TIME_PHASE_ORDER)})"
+                )
+                continue
+            if edge.type not in CAUSAL_EDGES:
+                warnings.append(
+                    f"{label}: time_phase={time_phase} on a non-causal "
+                    f"{edge.type.value} edge; timing belongs to causal "
+                    "effects, not observation/association bookkeeping"
+                )
+                continue
+            order = TIME_PHASE_ORDER[time_phase]
+            source_phase = self.nodes[edge.source].properties.get("phase")
+            target_phase = self.nodes[edge.target].properties.get("phase")
+            if (source_phase in TIME_PHASE_ORDER
+                    and order < TIME_PHASE_ORDER[source_phase]):
+                warnings.append(
+                    f"{label}: effect time_phase={time_phase} is before "
+                    f"source phase={source_phase}"
+                )
+            if (target_phase in TIME_PHASE_ORDER
+                    and order > TIME_PHASE_ORDER[target_phase]):
+                warnings.append(
+                    f"{label}: effect time_phase={time_phase} is after "
+                    f"target phase={target_phase}"
                 )
         return warnings
 
