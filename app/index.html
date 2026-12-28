@@ -17,7 +17,8 @@
   <h1>옴(scabies) 인과 지식그래프 열람기</h1>
   <p class="meta" id="meta">데이터를 불러오는 중…</p>
   <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="graph" class="active">그래프 탐색</button>
+    <button role="tab" data-tab="photo" class="active">사진에 표시</button>
+    <button role="tab" data-tab="graph">그래프 탐색</button>
     <button role="tab" data-tab="edges">근거 표</button>
     <button role="tab" data-tab="ontology">온톨로지 매핑</button>
     <button role="tab" data-tab="about">이 앱에 대해</button>
@@ -25,7 +26,34 @@
 </header>
 
 <main>
-  <section id="tab-graph" class="tab-panel active">
+  <section id="tab-photo" class="tab-panel active">
+    <div class="photo-notice">
+      사진은 이 브라우저 안에서만 쓰이며 어디에도 업로드·저장되지 않습니다. 페이지를 닫거나 새로 고치면 사라집니다.
+      병변을 자동으로 판독하지 않습니다. 위치와 소견은 사용자가 직접 표시하고, 화면은 그 소견에 대해 지식그래프와 인용 문헌이 말하는 내용만 보여줍니다.
+      실제 환자 사진은 IRB 승인 범위 안의 연구 목적으로만 쓰세요.
+    </div>
+    <div class="photo-layout">
+      <div class="photo-pane">
+        <div class="photo-controls">
+          <label class="file-btn">사진 열기<input type="file" id="photo-input" accept="image/*"></label>
+          <button type="button" id="photo-clear" disabled>표시 모두 지우기</button>
+          <span class="small" id="photo-hint">사진을 연 뒤, 병변 위치를 누르면 번호 표시가 생깁니다.</span>
+        </div>
+        <div class="photo-stage" id="photo-stage">
+          <p class="placeholder" id="photo-empty">사진을 열거나 이 영역에 끌어다 놓으세요.</p>
+          <img id="photo-img" alt="표시할 병변 사진" hidden>
+        </div>
+      </div>
+      <aside class="photo-side">
+        <h3>표시한 병변</h3>
+        <ol id="marker-list" class="marker-list"></ol>
+        <div id="marker-editor"></div>
+        <div id="marker-evidence"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="tab-graph" class="tab-panel">
     <aside class="sidebar">
       <label for="search" class="sr-only">검색</label>
       <input id="search" type="search" placeholder="소견·요인·온톨로지 ID 검색 (예: papule, Th17, MONDO:0004525)">
@@ -60,6 +88,7 @@
 
   <section id="tab-about" class="tab-panel prose">
     <h2>이 앱은 무엇인가요</h2>
+    <p>"사진에 표시" 화면에서는 사용자가 사진 위에 병변 위치·소견·부위를 직접 표시하면, 그 소견에 대해 지식그래프와 인용 문헌이 말하는 내용을 보여줍니다. 병변을 자동으로 찾거나 판독하지 않습니다.</p>
     <p>저장소 <code>scabies-causal-kg</code>의 옴 인과 지식그래프를 열람하는 연구용 화면입니다. 피부 소견이나 진드기 요인을 찾아, 그 노드로 이어지는 기전 경로와 각 간선의 근거(근거 라벨, 문헌 점검 결과, 인용 문헌의 PMID·DOI)를 확인할 수 있습니다.</p>
     <h2>무엇이 아닌가요</h2>
     <ul>

@@ -18,6 +18,8 @@
 
 - 2026-12-28 — PR #6 병합(PR #5와 함께). Ahn 요청으로 GitHub Pages 게시 워크플로(`.github/workflows/pages.yml`) 추가: main 푸시마다 빌드·앱 테스트 후 화면 파일만 게시. Ahn이 Settings > Pages Source를 GitHub Actions로 바꾸는 중.
 
+- 2026-12-28 — PR #7 병합, GitHub Pages 게시 성공(배포 상태 success; 이 실행 환경에서는 github.io가 막혀 화면은 직접 확인 못 함). Ahn 요청 "환자 병변 사진을 올리면 위치·근거 표시": 자동 판독 모델이 없어 Ahn 선택으로 **의사가 직접 표시하는 방식**을 첫 화면으로 추가. 소견·부위 선택지는 매핑 표(VisualPhenotype/BurrowTrack/BodySite, 사진으로 볼 수 없는 pruritus·검사 표현형 제외)에서, 그래프 노드 연결은 같은 타입 + 라벨 단어 일치로(`build_data.photo_choices`). 사진은 object URL로만 표시, 네트워크·저장 코드 없음을 테스트로 고정.
+
 ## 현재 데이터에서 확인한 사실 (2026-12-27, main `cfa06fc`)
 
 - 그래프는 합성 예시 + OptimusKG 앵커(노드 18, 간선 17). 인과 방향·타입 경고 0.
@@ -26,6 +28,8 @@
 - 온톨로지 verified ID가 실제로 붙는 노드는 4개뿐이다(`SITE_FINGER_WEB`, `local:scabies`, mite infestation, HP_6000899). 예: 구진 노드 라벨이 "Papule with excoriation"이라 매핑 표의 `papule`(HP:0200034)과 이름이 달라 붙지 않는다.
 
 ## 다음 할 일 (위에서부터 하나씩)
+
+0. **사진 표시 화면 다듬기**: 표시 결과를 화면 인쇄용 요약으로 내보내기(사진 포함 여부는 사용자가 고름, 파일 저장은 사용자 브라우저에서만), 한 사진에 여러 표시를 비교. 자동 판독은 PanDerm 실제 추론과 IRB 승인 데이터로 학습한 판독 헤드가 저장소에 생기기 전에는 넣지 않는다.
 
 1. **합성 CSV 그래프 보기 추가**: `examples/synthetic_csv`(`load_csv_dir`) 그래프를 두 번째 데이터셋으로 고를 수 있게 하고, 굴 자국 기하(길이·굴곡도)를 노드 상세에 표시.
 2. **OptimusKG 커버리지 음성 결과 표시**: 원고 §4.1 본문을 `local:scabies` 노드 상세와 안내 탭에 그대로 옮겨 보여주기(왜 지역 노드인지).

@@ -141,6 +141,55 @@ def node_provenance(node_id: str, sample_ids: set[str]) -> str:
     return "other"
 
 
+# Photo-marking screen (2026-12-28): the clinician marks a finding and a
+# body site on a photo; these are the choices offered. They come from the
+# ontology mapping table. Rows that cannot be seen on a photo are left out.
+PHOTO_FINDING_TYPES = ("VisualPhenotype", "BurrowTrack", "Lesion")
+PHOTO_FINDING_EXCLUDE = {
+    # mapping note: "Test phenotype not an image observation"
+    "positive skin scabies test",
+    # mapping note: "Itch symptom; recorded label not image-derived"
+    "pruritus",
+}
+
+
+def term_matches_label(term: str, label: str) -> bool:
+    """Whole-word, case-insensitive match of a mapping term in a node label."""
+    return re.search(rf"\b{re.escape(term.lower())}\b", label.lower()) is not None
+
+
+def photo_choices(kg: KnowledgeGraph, mappings) -> dict[str, list[dict]]:
+    """Finding and body-site choices, each linked to the KG nodes whose
+    label names that term (same node type). No match means the KG has no
+    node for it yet, and the screen says so."""
+    def rows(types, exclude=()):
+        out = []
+        for m in mappings:
+            if m.node_type not in types or m.local_term.lower() in exclude:
+                continue
+            matched = [
+                n.id for n in kg.nodes.values()
+                if n.type.value == m.node_type and (
+                    str(n.properties.get("local_term", "")).lower() == m.local_term.lower()
+                    or term_matches_label(m.local_term, n.label)
+                )
+            ]
+            out.append({
+                "local_term": m.local_term,
+                "node_type": m.node_type,
+                "ontology_id": m.ontology_id or None,
+                "ontology_label": m.ontology_label or None,
+                "mapping_relation": m.mapping_relation,
+                "status": m.status,
+                "matched_node_ids": matched,
+            })
+        return out
+    return {
+        "findings": rows(PHOTO_FINDING_TYPES, PHOTO_FINDING_EXCLUDE),
+        "body_sites": rows(("BodySite",)),
+    }
+
+
 def edge_key(source: str, target: str, edge_type: str) -> str:
     return f"{source}|{edge_type}|{target}"
 
@@ -373,6 +422,7 @@ def build() -> dict:
         "edges": edges,
         "mechanism_paths": mechanism_paths(kg, unsupported),
         "ontology_mappings": mapping_rows,
+        "photo": photo_choices(kg, mappings),
         "references": {str(n): all_refs[n] for n in sorted(used_refs)},
         "labels": {"category_ko": CATEGORY_KO},
     }

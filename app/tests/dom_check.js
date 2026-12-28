@@ -15,9 +15,13 @@ const w = dom.window;
 const errors = [];
 w.addEventListener("error", (e) => errors.push(e.message));
 w.eval(fs.readFileSync(path.join(app, "generated/kg.js"), "utf8"));
+w.URL.createObjectURL = () => "blob:local-test";
+w.URL.revokeObjectURL = () => {};
 w.eval(fs.readFileSync(path.join(app, "app.js"), "utf8"));
 const d = w.document;
 const D = w.KG_DATA;
+// The photo tab is the default screen.
+assert.ok(d.getElementById("tab-photo").classList.contains("active"));
 
 function go(hash) {
   w.location.hash = hash;
@@ -63,5 +67,32 @@ assert.match(d.getElementById("node-list").textContent, /Scabies/);
 
 assert.strictEqual(d.querySelectorAll("#edge-table tbody tr").length, D.edges.length);
 assert.strictEqual(d.querySelectorAll("#ontology-table tbody tr").length, D.ontology_mappings.length);
+// Photo marking: open a photo, place a marker, pick finding and site.
+d.querySelector('.tabs button[data-tab="photo"]').click();
+assert.ok(d.getElementById("tab-photo").classList.contains("active"));
+const input = d.getElementById("photo-input");
+const file = new w.File(["x"], "lesion.png", { type: "image/png" });
+Object.defineProperty(input, "files", { value: [file], configurable: true });
+input.dispatchEvent(new w.Event("change"));
+const img = d.getElementById("photo-img");
+assert.strictEqual(img.hidden, false);
+img.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100 });
+img.dispatchEvent(new w.MouseEvent("click", { clientX: 50, clientY: 25, bubbles: true }));
+assert.strictEqual(d.querySelectorAll("#photo-stage .marker").length, 1);
+assert.match(d.getElementById("marker-editor").textContent, /가로 25% · 세로 25%/);
+const fsel = d.getElementById("m-finding");
+fsel.value = "papule"; fsel.dispatchEvent(new w.Event("change"));
+const ssel = d.getElementById("m-site");
+ssel.value = "interdigital space"; ssel.dispatchEvent(new w.Event("change"));
+const ev = d.getElementById("marker-evidence").textContent.replace(/\s+/g, " ");
+assert.match(ev, /HP:0200034/);
+assert.match(ev, /UBERON:0036252/);
+assert.match(ev, /이 소견으로 이어지는 기전 경로/);
+const fsel2 = d.getElementById("m-finding");
+fsel2.value = "nodule"; fsel2.dispatchEvent(new w.Event("change"));
+assert.match(d.getElementById("marker-evidence").textContent, /이 소견 노드가 없어/);
+d.getElementById("m-delete").click();
+assert.strictEqual(d.querySelectorAll("#photo-stage .marker").length, 0);
+
 assert.deepStrictEqual(errors, []);
 console.log("dom_check: all checks passed");
