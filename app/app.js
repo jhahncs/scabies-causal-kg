@@ -409,9 +409,13 @@
   // ------------------------------------------------------------ photo marking
   // The photo stays in this browser: it is shown from a local object URL,
   // never read into the data, sent, or stored. Markers live in memory only.
+  // A marker is either a point (short press) or a freehand curve drawn by
+  // dragging; coordinates are percentages of the displayed photo.
   const P = D.photo || { findings: [], body_sites: [] };
   const photoInput = document.getElementById("photo-input");
   const photoImg = document.getElementById("photo-img");
+  const photoFrame = document.getElementById("photo-frame");
+  const photoDraw = document.getElementById("photo-draw");
   const photoStage = document.getElementById("photo-stage");
   const photoEmpty = document.getElementById("photo-empty");
   const photoClear = document.getElementById("photo-clear");
@@ -419,18 +423,21 @@
   const markerEditorEl = document.getElementById("marker-editor");
   const markerEvidenceEl = document.getElementById("marker-evidence");
   let photoUrl = null;
-  let markers = []; // {n, x, y, finding, site}
+  let markers = []; // {n, points: [[x,y],...], closed, finding, site}
   let selected = null;
   let nextN = 1;
+  let drawing = null; // points of the stroke being drawn
+  const MIN_STROKE = 1.5; // % of photo; shorter drags count as a point
+  const CLOSE_GAP = 4;    // % of photo; end this near the start closes the curve
 
   function loadPhoto(file) {
     if (!file || !/^image\//.test(file.type)) return;
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = URL.createObjectURL(file);
     photoImg.src = photoUrl;
-    photoImg.hidden = false;
+    photoFrame.hidden = false;
     photoEmpty.hidden = true;
-    markers = []; selected = null; nextN = 1;
+    markers = []; selected = null; nextN = 1; drawing = null;
     renderMarkers();
   }
   photoInput.addEventListener("change", () => loadPhoto(photoInput.files[0]));
@@ -440,19 +447,74 @@
     ev.preventDefault(); photoStage.classList.remove("drag");
     if (ev.dataTransfer && ev.dataTransfer.files[0]) loadPhoto(ev.dataTransfer.files[0]);
   });
-  photoImg.addEventListener("click", (ev) => {
-    const r = photoImg.getBoundingClientRect();
-    if (!r.width || !r.height) return;
-    const m = {
-      n: nextN++,
-      x: Math.min(100, Math.max(0, ((ev.clientX - r.left) / r.width) * 100)),
-      y: Math.min(100, Math.max(0, ((ev.clientY - r.top) / r.height) * 100)),
-      finding: "", site: "",
-    };
+
+  function toPct(ev) {
+    const r = photoDraw.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return [
+      Math.min(100, Math.max(0, ((ev.clientX - r.left) / r.width) * 100)),
+      Math.min(100, Math.max(0, ((ev.clientY - r.top) / r.height) * 100)),
+    ];
+  }
+  function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  function strokeLength(pts) { let t = 0; for (let i = 1; i < pts.length; i++) t += dist(pts[i - 1], pts[i]); return t; }
+  function pointsAttr(pts) { return pts.map((p) => p[0].toFixed(2) + "," + p[1].toFixed(2)).join(" "); }
+
+  photoDraw.addEventListener("pointerdown", (ev) => {
+    const p = toPct(ev); if (!p) return;
+    ev.preventDefault();
+    drawing = [p];
+    if (photoDraw.setPointerCapture && ev.pointerId !== undefined) {
+      try { photoDraw.setPointerCapture(ev.pointerId); } catch (e) { /* not capturable */ }
+    }
+    renderDrawing();
+  });
+  photoDraw.addEventListener("pointermove", (ev) => {
+    if (!drawing) return;
+    const p = toPct(ev); if (!p) return;
+    if (dist(p, drawing[drawing.length - 1]) >= 0.3) { drawing.push(p); renderDrawing(); }
+  });
+  function finishStroke(ev) {
+    if (!drawing) return;
+    const p = ev ? toPct(ev) : null;
+    if (p && dist(p, drawing[drawing.length - 1]) >= 0.3) drawing.push(p);
+    const pts = drawing; drawing = null;
+    const m = { n: nextN++, finding: "", site: "", closed: false, points: [pts[0]] };
+    if (strokeLength(pts) >= MIN_STROKE) {
+      m.points = pts;
+      m.closed = pts.length > 2 && dist(pts[0], pts[pts.length - 1]) <= CLOSE_GAP;
+    }
     markers.push(m); selected = m.n;
     renderMarkers();
-  });
+  }
+  photoDraw.addEventListener("pointerup", finishStroke);
+  photoDraw.addEventListener("pointercancel", () => { drawing = null; renderMarkers(); });
   photoClear.addEventListener("click", () => { markers = []; selected = null; nextN = 1; renderMarkers(); });
+
+  function svgEl(name, attrs) {
+    const node = document.createElementNS(SVG_NS, name);
+    Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+    return node;
+  }
+  function renderDrawing() {
+    photoDraw.querySelectorAll(".stroke-live").forEach((el) => el.remove());
+    if (drawing && drawing.length > 1) {
+      photoDraw.appendChild(svgEl("polyline", { points: pointsAttr(drawing), class: "stroke stroke-live" }));
+    }
+  }
+  function markerAnchor(m) {
+    if (m.points.length === 1) return m.points[0];
+    // top-most point of the curve, so the number sits on the outline
+    return m.points.reduce((a, b) => (b[1] < a[1] ? b : a));
+  }
+  function shapeText(m) {
+    if (m.points.length === 1) {
+      return `점, 사진 안 위치 가로 ${m.points[0][0].toFixed(0)}% · 세로 ${m.points[0][1].toFixed(0)}%`;
+    }
+    const xs = m.points.map((p) => p[0]), ys = m.points.map((p) => p[1]);
+    return `${m.closed ? "닫힌 곡선" : "열린 곡선"}, 가로 ${Math.min(...xs).toFixed(0)}–${Math.max(...xs).toFixed(0)}% · ` +
+      `세로 ${Math.min(...ys).toFixed(0)}–${Math.max(...ys).toFixed(0)}%`;
+  }
 
   function findingRow(term) { return P.findings.find((f) => f.local_term === term); }
   function siteRow(term) { return P.body_sites.find((f) => f.local_term === term); }
@@ -460,21 +522,32 @@
 
   function renderMarkers() {
     photoClear.disabled = !markers.length;
-    photoStage.querySelectorAll(".marker").forEach((el) => el.remove());
+    photoFrame.querySelectorAll(".marker").forEach((el) => el.remove());
+    photoDraw.innerHTML = "";
     markers.forEach((m) => {
+      if (m.points.length > 1) {
+        const shape = svgEl(m.closed ? "polygon" : "polyline", {
+          points: pointsAttr(m.points),
+          class: "stroke" + (m.closed ? " closed" : "") + (m.n === selected ? " sel" : ""),
+          "data-n": m.n,
+        });
+        photoDraw.appendChild(shape);
+      }
+      const at = markerAnchor(m);
       const dot = document.createElement("button");
       dot.type = "button";
       dot.className = "marker" + (m.n === selected ? " sel" : "");
-      dot.style.left = m.x + "%"; dot.style.top = m.y + "%";
+      dot.style.left = at[0] + "%"; dot.style.top = at[1] + "%";
       dot.textContent = m.n;
       dot.setAttribute("aria-label", `병변 표시 ${m.n}`);
       dot.addEventListener("click", (ev) => { ev.stopPropagation(); selected = m.n; renderMarkers(); });
-      photoStage.appendChild(dot);
+      photoFrame.appendChild(dot);
     });
     markerListEl.innerHTML = markers.length ? markers.map((m) => {
       const f = findingRow(m.finding), st = siteRow(m.site);
       return `<li class="${m.n === selected ? "sel" : ""}"><a href="#" data-n="${m.n}">${m.n}. ` +
-        `${esc(f ? f.local_term : "소견 미선택")} · ${esc(st ? st.local_term : "부위 미선택")}</a></li>`;
+        `${esc(f ? f.local_term : "소견 미선택")} · ${esc(st ? st.local_term : "부위 미선택")}` +
+        ` <span class="small">${m.points.length > 1 ? (m.closed ? "닫힌 곡선" : "곡선") : "점"}</span></a></li>`;
     }).join("") : `<li class="small">아직 표시가 없습니다.</li>`;
     markerListEl.querySelectorAll("a[data-n]").forEach((a) => a.addEventListener("click", (ev) => {
       ev.preventDefault(); selected = Number(a.dataset.n); renderMarkers();
@@ -488,7 +561,7 @@
     const opt = (rows, cur) => `<option value="">고르세요</option>` + rows.map((r) =>
       `<option value="${esc(r.local_term)}"${r.local_term === cur ? " selected" : ""}>${esc(choiceLabel(r))}</option>`).join("");
     markerEditorEl.innerHTML =
-      `<h3>표시 ${m.n} <span class="small">(사진 안 위치 가로 ${m.x.toFixed(0)}% · 세로 ${m.y.toFixed(0)}%)</span></h3>` +
+      `<h3>표시 ${m.n} <span class="small">(${esc(shapeText(m))})</span></h3>` +
       `<label class="field">소견<select id="m-finding">${opt(P.findings, m.finding)}</select></label>` +
       `<label class="field">신체 부위<select id="m-site">${opt(P.body_sites, m.site)}</select></label>` +
       `<button type="button" id="m-delete" class="link-btn">이 표시 지우기</button>`;

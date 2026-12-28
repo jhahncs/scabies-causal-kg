@@ -151,3 +151,16 @@ table.data tr.row-bad td { background: #fdf3f2; }
 .ev-block { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 8px; }
 .ev-block h4, .ev-node h4 { margin: 6px 0 4px; font-size: 14px; }
 .ev-node { background: var(--bg); border-radius: 6px; padding: 4px 8px; margin: 6px 0; }
+
+/* Freehand marking (2026-12-28) */
+.photo-stage { text-align: center; }
+.photo-frame { position: relative; display: inline-block; line-height: 0; }
+.photo-frame[hidden] { display: none; }
+.photo-frame img { cursor: default; }
+#photo-draw { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+#photo-draw .stroke { fill: none; stroke: var(--bad); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+#photo-draw .stroke.closed { fill: rgba(180, 35, 24, 0.12); }
+#photo-draw .stroke.sel { stroke: var(--mechanism); }
+#photo-draw .stroke.sel.closed { fill: rgba(31, 78, 121, 0.15); }
+#photo-draw .stroke-live { stroke: #f59e0b; stroke-dasharray: 4 3; }
+.photo-frame .marker { z-index: 2; line-height: normal; }

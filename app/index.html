@@ -37,11 +37,14 @@
         <div class="photo-controls">
           <label class="file-btn">사진 열기<input type="file" id="photo-input" accept="image/*"></label>
           <button type="button" id="photo-clear" disabled>표시 모두 지우기</button>
-          <span class="small" id="photo-hint">사진을 연 뒤, 병변 위치를 누르면 번호 표시가 생깁니다.</span>
+          <span class="small" id="photo-hint">마우스를 누른 채 병변 둘레를 그리면 곡선으로, 짧게 누르면 점으로 표시됩니다.</span>
         </div>
         <div class="photo-stage" id="photo-stage">
           <p class="placeholder" id="photo-empty">사진을 열거나 이 영역에 끌어다 놓으세요.</p>
-          <img id="photo-img" alt="표시할 병변 사진" hidden>
+          <div class="photo-frame" id="photo-frame" hidden>
+            <img id="photo-img" alt="표시할 병변 사진">
+            <svg id="photo-draw" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="병변 표시 그리기 영역"></svg>
+          </div>
         </div>
       </div>
       <aside class="photo-side">
