@@ -1,0 +1,413 @@
+/* Clinician viewer for the scabies causal knowledge graph.
+ * Research prototype, not a clinical decision tool.
+ * Reads window.KG_DATA written by app/build_data.py from the repo's own
+ * KG code. Plain browser JavaScript, no external libraries, no network. */
+(function () {
+  "use strict";
+
+  const D = window.KG_DATA;
+  if (!D) {
+    document.getElementById("meta").textContent =
+      "데이터 파일이 없습니다. 저장소 루트에서 `python3 app/build_data.py`를 먼저 실행하세요.";
+    return;
+  }
+
+  const nodesById = new Map(D.nodes.map((n) => [n.id, n]));
+  const edgesByKey = new Map(D.edges.map((e) => [e.key, e]));
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  const PROVENANCE_KO = {
+    synthetic_example: "합성 예시",
+    optimuskg_anchor: "OptimusKG 앵커",
+    local_node: "지역 노드",
+    other: "기타",
+  };
+  const COLUMN_TITLES = {
+    "-1": "구조·관측",
+    0: "치료",
+    1: "진드기 요인·노출",
+    2: "장벽·유전자",
+    3: "경로·면역",
+    4: "소견",
+    5: "질병·임상형·경과",
+    6: "결과",
+  };
+
+  // ------------------------------------------------------------ helpers
+  function esc(value) {
+    return String(value === null || value === undefined ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function label(id) {
+    const n = nodesById.get(id);
+    return n ? n.label : id;
+  }
+  function nodeLink(id) {
+    return `<a href="#node=${encodeURIComponent(id)}">${esc(label(id))}</a>`;
+  }
+  function edgeLink(e, text) {
+    return `<a href="#edge=${encodeURIComponent(e.key)}">${esc(text)}</a>`;
+  }
+  function relationText(e) {
+    return e.relation && e.relation !== e.type ? `${e.type}:${e.relation}` : e.type;
+  }
+  function pubmedUrl(pmid) { return `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(pmid)}/`; }
+  function doiUrl(doi) { return `https://doi.org/${doi.split("/").map(encodeURIComponent).join("/")}`; }
+  function olsUrl(curie) { return `https://www.ebi.ac.uk/ols4/search?q=${encodeURIComponent(curie)}`; }
+
+  // Light markdown for manuscript excerpts: escape first, then **bold**,
+  // *italic*, `code` and [n] reference links.
+  function renderManuscript(text) {
+    return text.split(/\n\s*\n/).map((block) => {
+      const lines = block.split("\n");
+      const isList = lines.every((l) => /^\s*-\s+/.test(l));
+      const fmt = (s) => esc(s)
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*(.+?)\*/g, "<em>$1</em>")
+        .replace(/`(.+?)`/g, "<code>$1</code>")
+        .replace(/\[(\d+)\]/g, (m, n) => D.references[n]
+          ? `<a href="#ref-${n}" class="ref">[${n}]</a>` : m);
+      if (isList) {
+        return "<ul>" + lines.map((l) => `<li>${fmt(l.replace(/^\s*-\s+/, ""))}</li>`).join("") + "</ul>";
+      }
+      return `<p>${fmt(block)}</p>`;
+    }).join("");
+  }
+
+  function referenceItem(n) {
+    const r = D.references[String(n)];
+    if (!r) return "";
+    const links = [];
+    if (r.pmid) links.push(`<a href="${pubmedUrl(r.pmid)}" target="_blank" rel="noopener">PubMed ${esc(r.pmid)}</a>`);
+    if (r.doi) links.push(`<a href="${doiUrl(r.doi)}" target="_blank" rel="noopener">doi:${esc(r.doi)}</a>`);
+    const text = esc(r.text).replace(/\*(.+?)\*/g, "<em>$1</em>");
+    return `<li id="ref-${n}" value="${n}">${text}<div class="ref-links">${links.join(" · ")}</div></li>`;
+  }
+
+  // ------------------------------------------------------------ header/tabs
+  const m = D.meta;
+  document.getElementById("meta").innerHTML =
+    `그래프: 노드 ${m.counts.nodes} · 간선 ${m.counts.edges} (합성 예시) · ` +
+    `저장소 커밋 <code>${esc(m.repo_commit || "알 수 없음")}</code> · ` +
+    `데이터 생성 ${esc(m.built_at)} · 인과 방향 경고 ${m.causal_direction_warnings.length}건 · ` +
+    `타입 경고 ${m.edge_type_warnings.length}건`;
+
+  function showTab(name) {
+    document.querySelectorAll(".tabs button").forEach((b) =>
+      b.classList.toggle("active", b.dataset.tab === name));
+    document.querySelectorAll(".tab-panel").forEach((p) =>
+      p.classList.toggle("active", p.id === `tab-${name}`));
+  }
+  document.querySelectorAll(".tabs button").forEach((b) =>
+    b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+  // ------------------------------------------------------------ node list
+  const listEl = document.getElementById("node-list");
+  const searchEl = document.getElementById("search");
+
+  function searchText(n) {
+    const p = n.properties || {};
+    return [n.id, n.label, n.type, n.type_ko, p.ontology_id, p.ontology_label,
+      p.local_term, PROVENANCE_KO[n.provenance]].filter(Boolean).join(" ").toLowerCase();
+  }
+
+  function renderList() {
+    const q = searchEl.value.trim().toLowerCase();
+    const groups = new Map();
+    D.nodes.filter((n) => !q || searchText(n).includes(q)).forEach((n) => {
+      if (!groups.has(n.type_ko)) groups.set(n.type_ko, []);
+      groups.get(n.type_ko).push(n);
+    });
+    if (!groups.size) {
+      listEl.innerHTML = `<p class="empty">"${esc(searchEl.value)}"와 맞는 노드가 없습니다.</p>`;
+      return;
+    }
+    listEl.innerHTML = [...groups.entries()].map(([type, ns]) =>
+      `<h3>${esc(type)}</h3><ul>` + ns.map((n) =>
+        `<li><a href="#node=${encodeURIComponent(n.id)}" data-id="${esc(n.id)}">${esc(n.label)}</a>` +
+        (n.properties && n.properties.ontology_id ? ` <span class="oid">${esc(n.properties.ontology_id)}</span>` : "") +
+        `</li>`).join("") + "</ul>").join("");
+  }
+  searchEl.addEventListener("input", renderList);
+
+  // ------------------------------------------------------------ graph svg
+  const svg = document.getElementById("graph");
+  const NODE_W = 160, NODE_H = 40, COL_GAP = 70, ROW_GAP = 22, TOP = 40, LEFT = 10;
+  const positions = new Map();
+
+  function layout() {
+    const tiers = [...new Set(D.nodes.map((n) => n.tier))].sort((a, b) => a - b);
+    let maxRows = 0;
+    tiers.forEach((tier, col) => {
+      const ns = D.nodes.filter((n) => n.tier === tier)
+        .sort((a, b) => a.type.localeCompare(b.type) || a.label.localeCompare(b.label));
+      maxRows = Math.max(maxRows, ns.length);
+      ns.forEach((n, row) => positions.set(n.id, {
+        x: LEFT + col * (NODE_W + COL_GAP),
+        y: TOP + row * (NODE_H + ROW_GAP),
+      }));
+    });
+    const width = LEFT * 2 + tiers.length * NODE_W + (tiers.length - 1) * COL_GAP;
+    const height = TOP + maxRows * (NODE_H + ROW_GAP) + 10;
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("width", width);
+    svg.setAttribute("height", height);
+    return tiers;
+  }
+
+  function el(name, attrs, parent) {
+    const node = document.createElementNS(SVG_NS, name);
+    Object.entries(attrs || {}).forEach(([k, v]) => node.setAttribute(k, v));
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  function truncate(s, n) { return s.length > n ? s.slice(0, n - 1) + "…" : s; }
+
+  function drawGraph() {
+    const tiers = layout();
+    const defs = el("defs", {}, svg);
+    ["mechanism", "evidence", "observation", "association", "unsupported"].forEach((c) => {
+      const marker = el("marker", {
+        id: `arrow-${c}`, viewBox: "0 0 10 10", refX: 10, refY: 5,
+        markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse",
+      }, defs);
+      el("path", { d: "M0,0 L10,5 L0,10 z", class: `arrowhead ${c}` }, marker);
+    });
+    tiers.forEach((tier, col) => {
+      const t = el("text", {
+        x: LEFT + col * (NODE_W + COL_GAP) + NODE_W / 2, y: 18, class: "col-title",
+      }, svg);
+      t.textContent = COLUMN_TITLES[tier] || `tier ${tier}`;
+    });
+    const edgeLayer = el("g", { class: "edges" }, svg);
+    const nodeLayer = el("g", { class: "nodes" }, svg);
+
+    D.edges.forEach((e) => {
+      const a = positions.get(e.source), b = positions.get(e.target);
+      if (!a || !b) return;
+      const unsupported = e.flagged_unsupported;
+      const cls = unsupported ? "unsupported" : e.category;
+      let x1, y1, x2, y2;
+      if (a.x === b.x) { // same column: loop out to the right
+        x1 = a.x + NODE_W; y1 = a.y + NODE_H / 2; x2 = b.x + NODE_W; y2 = b.y + NODE_H / 2;
+      } else if (a.x < b.x) {
+        x1 = a.x + NODE_W; y1 = a.y + NODE_H / 2; x2 = b.x; y2 = b.y + NODE_H / 2;
+      } else {
+        x1 = a.x; y1 = a.y + NODE_H / 2; x2 = b.x + NODE_W; y2 = b.y + NODE_H / 2;
+      }
+      const dx = a.x === b.x ? 50 : (x2 - x1) / 2;
+      const d = a.x === b.x
+        ? `M${x1},${y1} C${x1 + dx},${y1} ${x2 + dx},${y2} ${x2},${y2}`
+        : `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+      const g = el("g", { class: `edge ${cls}`, "data-key": e.key, tabindex: 0 }, edgeLayer);
+      el("path", { d, class: "hit" }, g);
+      el("path", { d, class: "line", "marker-end": `url(#arrow-${cls})` }, g);
+      const title = el("title", {}, g);
+      title.textContent = `${label(e.source)} -${relationText(e)}-> ${label(e.target)} (${e.category_ko})`;
+      g.addEventListener("click", () => { location.hash = `edge=${encodeURIComponent(e.key)}`; });
+      g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") location.hash = `edge=${encodeURIComponent(e.key)}`; });
+    });
+
+    D.nodes.forEach((n) => {
+      const p = positions.get(n.id);
+      const g = el("g", {
+        class: `node prov-${n.provenance}`, "data-id": n.id, tabindex: 0,
+        transform: `translate(${p.x},${p.y})`,
+      }, nodeLayer);
+      el("rect", { width: NODE_W, height: NODE_H, rx: 6 }, g);
+      const t1 = el("text", { x: 8, y: 16, class: "n-label" }, g);
+      t1.textContent = truncate(n.label, 22);
+      const t2 = el("text", { x: 8, y: 32, class: "n-type" }, g);
+      t2.textContent = n.type_ko + (n.properties && n.properties.ontology_id ? ` · ${n.properties.ontology_id}` : "");
+      const title = el("title", {}, g);
+      title.textContent = `${n.label} (${n.type_ko})`;
+      g.addEventListener("click", () => { location.hash = `node=${encodeURIComponent(n.id)}`; });
+      g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") location.hash = `node=${encodeURIComponent(n.id)}`; });
+    });
+  }
+
+  function highlight(nodeIds, edgeKeys) {
+    const active = nodeIds && nodeIds.size;
+    svg.classList.toggle("focused", !!active);
+    svg.querySelectorAll(".node").forEach((g) =>
+      g.classList.toggle("on", !!active && nodeIds.has(g.dataset.id)));
+    svg.querySelectorAll(".edge").forEach((g) =>
+      g.classList.toggle("on", !!active && edgeKeys.has(g.dataset.key)));
+    listEl.querySelectorAll("a[data-id]").forEach((a) =>
+      a.classList.toggle("current", !!active && nodeIds.size && a.dataset.id === [...nodeIds][0]));
+  }
+
+  // ------------------------------------------------------------ details
+  const detailEl = document.getElementById("detail");
+
+  function pathItem(p) {
+    const chain = p.node_ids.map(nodeLink).join(" <span class=\"arrow\">→</span> ");
+    const warn = [];
+    if (p.contains_unsupported_edge) warn.push(`<span class="badge bad">문헌 점검에서 근거 확인 안 된 간선 포함</span>`);
+    if (p.missing_evidence_edges) warn.push(`<span class="badge warn">근거 라벨 없는 간선 ${p.missing_evidence_edges}개</span>`);
+    return `<li><div class="chain">${chain}</div>` +
+      `<div class="path-meta">점수 ${p.score.toFixed(3)} (근거 라벨 평균 ${p.mean_evidence.toFixed(2)} × 방향 일관성 ${p.direction_consistency.toFixed(2)}) ${warn.join(" ")}</div>` +
+      `<div class="path-meta mono">${esc(p.metapath)}</div></li>`;
+  }
+
+  function edgeRow(e, otherEnd) {
+    const badges = [`<span class="badge cat-${e.category}">${esc(e.category_ko)}</span>`];
+    if (e.evidence_type) badges.push(`<span class="badge">${esc(e.evidence_type_ko || e.evidence_type)}</span>`);
+    if (e.flagged_unsupported) badges.push(`<span class="badge bad">근거 확인 안 됨</span>`);
+    if (e.has_source_ids) badges.push(`<span class="badge good">PMID·DOI 있음</span>`);
+    return `<li>${edgeLink(e, relationText(e))} ${otherEnd} ${badges.join(" ")}</li>`;
+  }
+
+  function propsTable(props, skip) {
+    const rows = Object.entries(props || {}).filter(([k, v]) =>
+      !skip.includes(k) && v !== null && v !== undefined && v !== "");
+    if (!rows.length) return "";
+    return `<table class="props">` + rows.map(([k, v]) =>
+      `<tr><th>${esc(k)}</th><td>${esc(typeof v === "object" ? JSON.stringify(v) : v)}</td></tr>`).join("") + `</table>`;
+  }
+
+  function showNode(id) {
+    const n = nodesById.get(id);
+    if (!n) return showNotFound(id);
+    showTab("graph");
+    const p = n.properties || {};
+    const incoming = D.edges.filter((e) => e.target === id);
+    const outgoing = D.edges.filter((e) => e.source === id);
+    const upstream = D.mechanism_paths.filter((x) => x.target === id && x.node_ids.length > 2);
+    const downstream = D.mechanism_paths.filter((x) => x.source === id && x.node_ids.length > 2);
+
+    let html = `<h2>${esc(n.label)}</h2>` +
+      `<p><span class="badge">${esc(n.type_ko)} (${esc(n.type)})</span> ` +
+      `<span class="badge prov">${esc(PROVENANCE_KO[n.provenance] || n.provenance)}</span></p>`;
+    if (n.provenance === "synthetic_example") {
+      html += `<p class="note">이 노드는 설계 검증용 합성 예시입니다.</p>`;
+    }
+    if (p.ontology_id) {
+      html += `<h3>온톨로지</h3><p><a href="${olsUrl(p.ontology_id)}" target="_blank" rel="noopener">${esc(p.ontology_id)}</a> ${esc(p.ontology_label || "")}` +
+        ` <span class="badge">${esc(p.mapping_relation || "")}</span></p>` +
+        (p.mapping_source ? `<p class="small">확인: ${esc(p.mapping_source)}</p>` : "");
+    }
+
+    html += `<h3>이 노드로 이어지는 기전 경로</h3>`;
+    html += upstream.length ? `<ol class="paths">${upstream.map(pathItem).join("")}</ol>`
+      : `<p class="small">두 단계 이상의 기전 경로가 없습니다.</p>`;
+    if (downstream.length) {
+      html += `<h3>이 노드에서 시작하는 기전 경로</h3><ol class="paths">${downstream.map(pathItem).join("")}</ol>`;
+    }
+    if (upstream.length || downstream.length) {
+      html += `<p class="small">점수는 저장소의 메타패스 순위화를 그대로 계산한 값으로, 검증 우선순위 초안일 뿐 인과 판정이 아닙니다. 점수 함수는 근거 라벨이 맞는지 검증하지 않습니다.</p>`;
+    }
+
+    html += `<h3>들어오는 간선 (${incoming.length})</h3>` +
+      (incoming.length ? `<ul class="edges">${incoming.map((e) => edgeRow(e, "← " + nodeLink(e.source))).join("")}</ul>` : `<p class="small">없음</p>`);
+    html += `<h3>나가는 간선 (${outgoing.length})</h3>` +
+      (outgoing.length ? `<ul class="edges">${outgoing.map((e) => edgeRow(e, "→ " + nodeLink(e.target))).join("")}</ul>` : `<p class="small">없음</p>`);
+    const extra = propsTable(p, ["ontology_id", "ontology_label", "mapping_relation", "mapping_source", "ontology"]);
+    if (extra) html += `<h3>속성</h3>${extra}`;
+    html += `<p class="small mono">id: ${esc(n.id)}</p>`;
+    detailEl.innerHTML = html;
+
+    const nodeIds = new Set([id]);
+    const edgeKeys = new Set();
+    incoming.concat(outgoing).forEach((e) => { edgeKeys.add(e.key); nodeIds.add(e.source); nodeIds.add(e.target); });
+    upstream.concat(downstream).forEach((x) => { x.node_ids.forEach((i) => nodeIds.add(i)); x.edge_keys.forEach((k) => edgeKeys.add(k)); });
+    highlight(nodeIds, edgeKeys);
+  }
+
+  function showEdge(key) {
+    const e = edgesByKey.get(key);
+    if (!e) return showNotFound(key);
+    showTab("graph");
+    let html = `<h2>${nodeLink(e.source)} <span class="arrow">→</span> ${nodeLink(e.target)}</h2>` +
+      `<p><span class="badge mono">${esc(relationText(e))}</span> <span class="badge cat-${e.category}">${esc(e.category_ko)}</span></p>`;
+
+    html += `<h3>근거</h3><table class="props">` +
+      `<tr><th>근거 라벨</th><td>${e.evidence_type ? esc(e.evidence_type_ko || e.evidence_type) + ` <span class="mono">(${esc(e.evidence_type)})</span>` : "없음"}</td></tr>` +
+      `<tr><th>근거 상태</th><td>${e.evidence_status ? `<span class="badge ${e.flagged_unsupported ? "bad" : ""}">${esc(e.evidence_status_ko || e.evidence_status)}</span> <span class="mono">(${esc(e.evidence_status)})</span>` : "기록 없음"}</td></tr>` +
+      `<tr><th>출처 식별자</th><td>`;
+    if (e.has_source_ids) {
+      const ids = [];
+      [].concat(e.source_ids.pmid || []).forEach((x) => ids.push(`<a href="${pubmedUrl(x)}" target="_blank" rel="noopener">PMID ${esc(x)}</a>`));
+      [].concat(e.source_ids.doi || []).forEach((x) => ids.push(`<a href="${doiUrl(x)}" target="_blank" rel="noopener">doi:${esc(x)}</a>`));
+      html += ids.join(", ");
+    } else {
+      html += `이 간선에는 아직 PMID·DOI가 붙어 있지 않습니다.`;
+    }
+    html += `</td></tr></table>`;
+    if (e.category === "mechanism" && e.evidence_type === "literature" && !e.has_source_ids) {
+      html += `<p class="note">"문헌 라벨"은 연구자가 붙인 분류이며, 출처가 함께 기록되지 않은 한 근거가 확인된 것은 아닙니다.</p>`;
+    }
+    if (e.category !== "mechanism") {
+      html += `<p class="note">이 간선은 ${esc(e.category_ko)}이며 기전(인과) 주장이 아닙니다.</p>`;
+    }
+
+    if (e.review) {
+      const r = e.review;
+      html += `<h3>문헌 점검 <span class="badge ${r.status === "unsupported" ? "bad" : ""}">${r.status === "unsupported" ? "근거 확인 안 됨" : esc(r.status)}</span></h3>` +
+        `<p class="small">출처: 논문 초안 <code>paper/manuscript.md</code> — ${esc(r.manuscript_heading)} (본문을 그대로 옮김)</p>` +
+        `<div class="excerpt">${renderManuscript(r.manuscript_text)}</div>` +
+        `<h3>인용 문헌</h3><ol class="refs">${r.references.map(referenceItem).join("")}</ol>`;
+    }
+
+    const extra = propsTable(e.properties, ["evidence_type", "relation"]);
+    if (extra) html += `<h3>기타 속성</h3>${extra}`;
+    detailEl.innerHTML = html;
+    highlight(new Set([e.source, e.target]), new Set([e.key]));
+  }
+
+  function showNotFound(id) {
+    detailEl.innerHTML = `<p class="empty">"${esc(id)}"를 이 그래프에서 찾지 못했습니다.</p>`;
+    highlight(new Set(), new Set());
+  }
+
+  function route() {
+    const h = decodeURIComponent(location.hash.replace(/^#/, ""));
+    if (h.startsWith("node=")) showNode(h.slice(5));
+    else if (h.startsWith("edge=")) showEdge(h.slice(5));
+  }
+  window.addEventListener("hashchange", route);
+
+  // ------------------------------------------------------------ edge table
+  const filtersEl = document.getElementById("edge-filters");
+  const edgeTable = document.getElementById("edge-table");
+  const activeCats = new Set(Object.keys(D.labels.category_ko));
+  filtersEl.innerHTML = "보기: " + Object.entries(D.labels.category_ko).map(([k, v]) =>
+    `<label><input type="checkbox" value="${esc(k)}" checked> ${esc(v)}</label>`).join(" ");
+  filtersEl.addEventListener("change", (ev) => {
+    if (ev.target.checked) activeCats.add(ev.target.value); else activeCats.delete(ev.target.value);
+    renderEdgeTable();
+  });
+  function renderEdgeTable() {
+    const rows = D.edges.filter((e) => activeCats.has(e.category));
+    edgeTable.innerHTML = `<thead><tr><th>출발</th><th>관계</th><th>도착</th><th>분류</th><th>근거 라벨</th><th>PMID·DOI</th><th>근거 상태·문헌 점검</th></tr></thead><tbody>` +
+      rows.map((e) => `<tr class="${e.flagged_unsupported ? "row-bad" : ""}">` +
+        `<td>${nodeLink(e.source)}</td><td>${edgeLink(e, relationText(e))}</td><td>${nodeLink(e.target)}</td>` +
+        `<td>${esc(e.category_ko)}</td><td>${esc(e.evidence_type_ko || e.evidence_type || "—")}</td>` +
+        `<td>${e.has_source_ids ? [].concat(e.source_ids.pmid.map((x) => "PMID " + esc(x)), e.source_ids.doi.map((x) => "doi:" + esc(x))).join("<br>") : "없음"}</td>` +
+        `<td>${[e.evidence_status ? esc(e.evidence_status_ko || e.evidence_status) : "", e.review ? "원고 " + esc(e.review.manuscript_heading.split(" ")[0]) + (e.review.status === "unsupported" ? ": 근거 확인 안 됨" : "") : ""].filter(Boolean).join("<br>") || "—"}</td></tr>`).join("") +
+      `</tbody>`;
+  }
+
+  // ------------------------------------------------------------ ontology
+  const os = m.ontology_summary;
+  document.getElementById("ontology-summary").innerHTML =
+    `용어 ${os.total}개 중 verified ${os.by_status.verified || 0}개 (커버리지 ${os.verified_coverage}). ` +
+    `verified 행만 그래프 노드에 붙입니다. candidate 행은 ID를 지어내지 않고 비워 둡니다.`;
+  document.getElementById("ontology-table").innerHTML =
+    `<thead><tr><th>로컬 용어</th><th>노드 타입</th><th>온톨로지 ID</th><th>온톨로지 라벨</th><th>관계</th><th>상태</th><th>확인 출처·메모</th></tr></thead><tbody>` +
+    D.ontology_mappings.map((r) => `<tr>` +
+      `<td>${esc(r.local_term)}</td><td>${esc(r.node_type)}</td>` +
+      `<td>${r.ontology_id ? `<a href="${olsUrl(r.ontology_id)}" target="_blank" rel="noopener">${esc(r.ontology_id)}</a>` : "—"}</td>` +
+      `<td>${esc(r.ontology_label || "—")}</td><td>${esc(r.mapping_relation)}</td>` +
+      `<td><span class="badge ${r.status === "verified" ? "good" : "warn"}">${esc(r.status)}</span></td>` +
+      `<td class="small">${esc(r.source)}${r.note ? "<br>" + esc(r.note) : ""}</td></tr>`).join("") +
+    `</tbody>`;
+
+  // ------------------------------------------------------------ start
+  renderList();
+  drawGraph();
+  renderEdgeTable();
+  route();
+})();
