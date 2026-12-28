@@ -74,12 +74,27 @@ const input = d.getElementById("photo-input");
 const file = new w.File(["x"], "lesion.png", { type: "image/png" });
 Object.defineProperty(input, "files", { value: [file], configurable: true });
 input.dispatchEvent(new w.Event("change"));
-const img = d.getElementById("photo-img");
-assert.strictEqual(img.hidden, false);
-img.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100 });
-img.dispatchEvent(new w.MouseEvent("click", { clientX: 50, clientY: 25, bubbles: true }));
-assert.strictEqual(d.querySelectorAll("#photo-stage .marker").length, 1);
-assert.match(d.getElementById("marker-editor").textContent, /가로 25% · 세로 25%/);
+assert.strictEqual(d.getElementById("photo-frame").hidden, false);
+const draw = d.getElementById("photo-draw");
+draw.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100 });
+function ptr(type, x, y) { draw.dispatchEvent(new w.MouseEvent(type, { clientX: x, clientY: y, bubbles: true })); }
+// Short press -> point marker at (25%, 25%).
+ptr("pointerdown", 50, 25); ptr("pointerup", 50, 25);
+assert.strictEqual(d.querySelectorAll("#photo-frame .marker").length, 1);
+assert.match(d.getElementById("marker-editor").textContent, /점, 사진 안 위치 가로 25% · 세로 25%/);
+// Drag around a lesion and come back near the start -> closed curve.
+ptr("pointerdown", 100, 40);
+[[120, 45], [130, 60], [120, 75], [100, 80], [85, 65], [90, 48]].forEach(([x, y]) => ptr("pointermove", x, y));
+ptr("pointerup", 99, 41);
+assert.strictEqual(d.querySelectorAll("#photo-frame .marker").length, 2);
+assert.strictEqual(d.querySelectorAll("#photo-draw polygon.stroke.closed").length, 1);
+assert.match(d.getElementById("marker-editor").textContent, /닫힌 곡선, 가로 4\d–65% · 세로 40–80%/);
+// Open curve (a burrow line).
+ptr("pointerdown", 20, 90); ptr("pointermove", 40, 88); ptr("pointermove", 60, 92); ptr("pointerup", 80, 90);
+assert.strictEqual(d.querySelectorAll("#photo-draw polyline.stroke").length, 1);
+assert.match(d.getElementById("marker-editor").textContent, /열린 곡선/);
+// Select the closed curve again from the list and annotate it.
+d.querySelector('#marker-list a[data-n="2"]').click();
 const fsel = d.getElementById("m-finding");
 fsel.value = "papule"; fsel.dispatchEvent(new w.Event("change"));
 const ssel = d.getElementById("m-site");
@@ -92,7 +107,10 @@ const fsel2 = d.getElementById("m-finding");
 fsel2.value = "nodule"; fsel2.dispatchEvent(new w.Event("change"));
 assert.match(d.getElementById("marker-evidence").textContent, /이 소견 노드가 없어/);
 d.getElementById("m-delete").click();
-assert.strictEqual(d.querySelectorAll("#photo-stage .marker").length, 0);
+assert.strictEqual(d.querySelectorAll("#photo-frame .marker").length, 2);
+assert.strictEqual(d.querySelectorAll("#photo-draw polygon").length, 0);
+d.getElementById("photo-clear").click();
+assert.strictEqual(d.querySelectorAll("#photo-frame .marker").length, 0);
 
 assert.deepStrictEqual(errors, []);
 console.log("dom_check: all checks passed");
