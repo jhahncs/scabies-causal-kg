@@ -1,0 +1,52 @@
+# Publish the clinician viewer (app/) to GitHub Pages.
+# Research prototype, not a clinical decision tool. The site is built from
+# the repo's own KG code on every push to main, so it always matches main.
+# Synthetic data only: no dependency install, no weights, no network lookups.
+# One-time setup by the repo owner: Settings > Pages > Source = GitHub Actions.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build viewer data from the repo
+        run: python app/build_data.py
+      - name: Check the viewer data
+        run: python -m unittest discover -s app/tests -v
+      - name: Collect the site files
+        run: |
+          mkdir -p _site/generated
+          cp app/index.html app/app.js app/style.css _site/
+          cp app/generated/kg.js app/generated/kg.json _site/generated/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -28,6 +28,10 @@ python3 app/serve.py
 python3 app/build_data.py
 ```
 
+## 웹에서 보기 (GitHub Pages)
+
+`.github/workflows/pages.yml`이 main에 푸시될 때마다 `build_data.py`로 데이터를 만들고 화면 파일(`index.html`, `app.js`, `style.css`, `generated/`)만 GitHub Pages에 게시합니다. 주소: https://jhahncs.github.io/scabies-causal-kg/ (링크를 아는 누구나 볼 수 있음). 처음 한 번 저장소 Settings > Pages에서 Source를 "GitHub Actions"로 바꿔야 합니다.
+
 ## 데이터는 어디서 오나
 
 `app/build_data.py`는 지식을 따로 갖고 있지 않습니다. 실행할 때마다 저장소에서 읽습니다.
