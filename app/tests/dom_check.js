@@ -103,6 +103,35 @@ const ev = d.getElementById("marker-evidence").textContent.replace(/\s+/g, " ");
 assert.match(ev, /HP:0200034/);
 assert.match(ev, /UBERON:0036252/);
 assert.match(ev, /이 소견으로 이어지는 기전 경로/);
+// Printable summary: built only on the button, photo only when ticked.
+let printed = 0;
+w.print = () => { printed += 1; };
+const pbtn = d.getElementById("print-summary-btn");
+assert.strictEqual(pbtn.disabled, false);
+assert.strictEqual(d.getElementById("print-summary").innerHTML, "");
+pbtn.click();
+assert.strictEqual(printed, 1);
+const ps = d.getElementById("print-summary");
+const pst = ps.textContent.replace(/\s+/g, " ");
+assert.match(pst, /임상 의사결정 도구가 아닙니다/);
+assert.match(pst, /자동 판독은 하지 않았습니다/);
+assert.match(pst, /HP:0200034/);
+assert.match(pst, /UBERON:0036252/);
+assert.match(pst, /사진은 이 요약에 넣지 않았습니다/);
+assert.strictEqual(ps.querySelectorAll("img").length, 0);
+for (const e of D.edges.filter((x) => x.has_source_ids && x.target === "PHENO_PAPULE")) {
+  for (const pmid of e.source_ids.pmid) assert.match(pst, new RegExp("PMID " + pmid));
+}
+if (D.edges.some((e) => e.flagged_unsupported)) assert.match(pst, /근거 확인 안 된 간선 포함/);
+d.getElementById("print-include-photo").checked = true;
+pbtn.click();
+assert.strictEqual(ps.querySelectorAll("img").length, 1);
+assert.strictEqual(ps.querySelector("img").getAttribute("src"), "blob:local-test");
+assert.ok(ps.querySelectorAll(".print-num").length >= 1);
+w.dispatchEvent(new w.Event("afterprint"));
+assert.strictEqual(ps.innerHTML, "");
+d.getElementById("print-include-photo").checked = false;
+
 const fsel2 = d.getElementById("m-finding");
 fsel2.value = "nodule"; fsel2.dispatchEvent(new w.Event("change"));
 assert.match(d.getElementById("marker-evidence").textContent, /이 소견 노드가 없어/);

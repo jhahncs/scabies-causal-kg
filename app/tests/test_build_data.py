@@ -189,6 +189,10 @@ class BuildDataTest(unittest.TestCase):
         self.assertIn("어디에도 업로드·저장되지 않습니다", html)
         self.assertIn("자동으로 판독하지 않습니다", html)
         self.assertNotIn("<form", html)
+        # The print summary is empty until the user asks for it, and the
+        # photo goes in only when the user ticks the box (unticked by default).
+        self.assertIn('<section id="print-summary" class="print-only" aria-hidden="true"></section>', html)
+        self.assertIn('<input type="checkbox" id="print-include-photo">', html)
 
     def test_written_js_is_valid_payload(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

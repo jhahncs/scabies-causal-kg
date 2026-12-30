@@ -37,6 +37,8 @@
         <div class="photo-controls">
           <label class="file-btn">사진 열기<input type="file" id="photo-input" accept="image/*"></label>
           <button type="button" id="photo-clear" disabled>표시 모두 지우기</button>
+          <button type="button" id="print-summary-btn" disabled>인쇄용 요약</button>
+          <label class="small"><input type="checkbox" id="print-include-photo"> 요약에 사진 넣기</label>
           <span class="small" id="photo-hint">마우스를 누른 채 병변 둘레를 그리면 곡선으로, 짧게 누르면 점으로 표시됩니다.</span>
         </div>
         <div class="photo-stage" id="photo-stage">
@@ -109,6 +111,8 @@
     <p>이 앱은 저장소에 없는 간선, 주장, 출처를 추가하지 않습니다.</p>
   </section>
 </main>
+
+<section id="print-summary" class="print-only" aria-hidden="true"></section>
 
 <script src="generated/kg.js"></script>
 <script src="app.js"></script>
