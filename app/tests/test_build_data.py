@@ -44,6 +44,27 @@ class BuildDataTest(unittest.TestCase):
         )
         self.assertEqual(app_edges, repo_edges)
 
+    def test_counts_and_pr5_evidence_reflected(self) -> None:
+        # Day 20: after PR #5 merged, the viewer data must reflect the
+        # new graph (19 nodes / 18 edges), not the pre-merge 18/17.
+        self.assertEqual(self.data["meta"]["counts"],
+                         {"nodes": 19, "edges": 18})
+        node_ids = {n["id"] for n in self.data["nodes"]}
+        self.assertIn("MITE_ARGININE_KINASE", node_ids)
+        with_ids = {e["key"]: e["source_ids"]["pmid"]
+                    for e in self.data["edges"] if e["has_source_ids"]}
+        self.assertEqual(with_ids, {
+            "MITE_ARGININE_KINASE|modulates|TH17": ["36451837"],
+            "TH17|causes|PHENO_PAPULE": ["25730203"],
+        })
+        scores = {p["source"]: p["score"]
+                  for p in self.data["mechanism_paths"]
+                  if p["target"] == "PHENO_PAPULE"}
+        self.assertAlmostEqual(scores["MITE_COMPLEMENT_INHIBITOR"], 0.6)
+        self.assertAlmostEqual(scores["MITE_ARGININE_KINASE"], 1.0)
+        self.assertLess(scores["MITE_COMPLEMENT_INHIBITOR"],
+                        scores["MITE_ARGININE_KINASE"])
+
     def test_marked_synthetic_with_disclaimer(self) -> None:
         meta = self.data["meta"]
         self.assertTrue(meta["all_data_synthetic"])
@@ -64,8 +85,8 @@ class BuildDataTest(unittest.TestCase):
         self.assertEqual(by_type["treated_by"], "observation")
 
     def test_no_source_ids_invented(self) -> None:
-        # The repo's KG edges carry no PMID/DOI today; the viewer must
-        # say so rather than fill one in.
+        # Shown ids must be stored on that same edge in the repo; the
+        # viewer never fills one in.
         kg, _ = build_anchored_sample_graph()
         keys = build_data.PMID_KEYS + build_data.DOI_KEYS
         repo_ids = {
