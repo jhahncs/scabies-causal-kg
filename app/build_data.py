@@ -37,6 +37,7 @@ from scabies_kg import (  # noqa: E402  (path set above)
     load_ontology_mappings,
     summarize_mappings,
 )
+from scabies_kg.csv_input import load_csv_dir  # noqa: E402
 from scabies_kg.graph import KnowledgeGraph  # noqa: E402
 from scabies_kg.metapath import rank_candidate_paths  # noqa: E402
 from scabies_kg.ontology_mapping import apply_mappings  # noqa: E402
@@ -50,6 +51,7 @@ from scabies_kg.schema import (  # noqa: E402
 
 MANUSCRIPT = REPO_ROOT / "paper" / "manuscript.md"
 REVIEWS = APP_DIR / "edge_reviews.json"
+SYNTHETIC_CSV_DIR = REPO_ROOT / "examples" / "synthetic_csv"
 OUT_DIR = APP_DIR / "generated"
 
 # Korean display names for the schema's node types (labels only; the
@@ -301,6 +303,88 @@ def mechanism_paths(kg: KnowledgeGraph, unsupported: set[str]) -> list[dict]:
     return rows
 
 
+def serialize_nodes(kg: KnowledgeGraph, provenance) -> list[dict]:
+    """Node rows for the viewer; provenance(node_id) names the source."""
+    return [{
+        "id": node.id,
+        "label": node.label,
+        "type": node.type.value,
+        "type_ko": NODE_TYPE_KO.get(node.type.value, node.type.value),
+        "tier": TIER[node.type],
+        "provenance": provenance(node.id),
+        "properties": node.properties,
+    } for node in kg.nodes.values()]
+
+
+def serialize_edges(kg: KnowledgeGraph, reviews: dict | None = None) -> list[dict]:
+    """Edge rows for the viewer, classified by the schema categories."""
+    reviews = reviews or {}
+    edges = []
+    for edge in kg.edges:
+        key = edge_key(edge.source, edge.target, edge.type.value)
+        category = edge_category(edge.type)
+        props = dict(edge.properties)
+        ev = props.get("evidence_type")
+        source_ids = {
+            # A PMID/DOI is shown only if the repo put one on the edge.
+            "pmid": collect_ids(props, PMID_KEYS),
+            "doi": collect_ids(props, DOI_KEYS),
+        }
+        status = props.get("evidence_status")
+        review = reviews.get(key)
+        flagged_unsupported = bool(
+            (review and review["status"] == "unsupported")
+            or (status and str(status).startswith("unsupported"))
+        )
+        edges.append({
+            "key": key,
+            "source": edge.source,
+            "target": edge.target,
+            "type": edge.type.value,
+            "relation": props.get("relation"),
+            "category": category,
+            "category_ko": CATEGORY_KO[category],
+            "evidence_type": ev,
+            "evidence_type_ko": EVIDENCE_TYPE_KO.get(ev, ev) if ev else None,
+            "source_ids": source_ids,
+            "has_source_ids": bool(source_ids["pmid"] or source_ids["doi"]),
+            "evidence_status": status,
+            "evidence_status_ko": EVIDENCE_STATUS_KO.get(status, status) if status else None,
+            "flagged_unsupported": flagged_unsupported,
+            "review": review,
+            "properties": props,
+        })
+    return edges
+
+
+def synthetic_csv_dataset() -> dict:
+    """Second viewer dataset: the synthetic CSV observation graph.
+
+    Observation layer only -- the CSV loader creates no causal or
+    ``indicates`` edges, so this dataset carries no mechanism paths.
+    Burrow geometry computed by the loader rides on the burrow nodes'
+    properties and is also summarized here. Synthetic example data,
+    not hospital data.
+    """
+    kg, summary = load_csv_dir(SYNTHETIC_CSV_DIR)
+    return {
+        "meta": {
+            "graph": "synthetic CSV observation graph "
+                     "(python3 main.py --csv-dir examples/synthetic_csv)",
+            "all_data_synthetic": True,
+            "counts": {"nodes": len(kg.nodes), "edges": len(kg.edges)},
+            "rows": summary["rows"],
+            "causal_edges": summary["causal_edges"],
+            "causal_direction_warnings": kg.validate_causal_direction(),
+            "edge_type_warnings": kg.validate_edge_types(),
+        },
+        "nodes": serialize_nodes(kg, lambda _node_id: "synthetic_csv"),
+        "edges": serialize_edges(kg),
+        "burrow_geometry": summary["burrow_geometry"],
+        "mechanism_paths": [],
+    }
+
+
 def build() -> dict:
     kg, _merge_summary = build_anchored_sample_graph()
     mappings = load_ontology_mappings()
@@ -338,53 +422,9 @@ def build() -> dict:
         if str(e.properties.get("evidence_status", "")).startswith("unsupported")
     }
 
-    nodes = []
-    for node in kg.nodes.values():
-        nodes.append({
-            "id": node.id,
-            "label": node.label,
-            "type": node.type.value,
-            "type_ko": NODE_TYPE_KO.get(node.type.value, node.type.value),
-            "tier": TIER[node.type],
-            "provenance": node_provenance(node.id, sample_ids),
-            "properties": node.properties,
-        })
-
-    edges = []
-    for edge in kg.edges:
-        key = edge_key(edge.source, edge.target, edge.type.value)
-        category = edge_category(edge.type)
-        props = dict(edge.properties)
-        ev = props.get("evidence_type")
-        source_ids = {
-            # A PMID/DOI is shown only if the repo put one on the edge.
-            "pmid": collect_ids(props, PMID_KEYS),
-            "doi": collect_ids(props, DOI_KEYS),
-        }
-        status = props.get("evidence_status")
-        review = reviews.get(key)
-        flagged_unsupported = bool(
-            (review and review["status"] == "unsupported")
-            or (status and str(status).startswith("unsupported"))
-        )
-        edges.append({
-            "key": key,
-            "source": edge.source,
-            "target": edge.target,
-            "type": edge.type.value,
-            "relation": props.get("relation"),
-            "category": category,
-            "category_ko": CATEGORY_KO[category],
-            "evidence_type": ev,
-            "evidence_type_ko": EVIDENCE_TYPE_KO.get(ev, ev) if ev else None,
-            "source_ids": source_ids,
-            "has_source_ids": bool(source_ids["pmid"] or source_ids["doi"]),
-            "evidence_status": status,
-            "evidence_status_ko": EVIDENCE_STATUS_KO.get(status, status) if status else None,
-            "flagged_unsupported": flagged_unsupported,
-            "review": review,
-            "properties": props,
-        })
+    nodes = serialize_nodes(
+        kg, lambda node_id: node_provenance(node_id, sample_ids))
+    edges = serialize_edges(kg, reviews)
 
     mapping_rows = [
         {
@@ -421,6 +461,7 @@ def build() -> dict:
         "nodes": nodes,
         "edges": edges,
         "mechanism_paths": mechanism_paths(kg, unsupported),
+        "synthetic_csv": synthetic_csv_dataset(),
         "ontology_mappings": mapping_rows,
         "photo": photo_choices(kg, mappings),
         "references": {str(n): all_refs[n] for n in sorted(used_refs)},
@@ -450,7 +491,10 @@ def main() -> None:
           f"{json_path.relative_to(REPO_ROOT)}: nodes={c['nodes']}, "
           f"edges={c['edges']}, mechanism paths={len(data['mechanism_paths'])}, "
           f"reviewed edges={sum(1 for e in data['edges'] if e['review'])}, "
-          f"edges with PMID/DOI={sum(1 for e in data['edges'] if e['has_source_ids'])}")
+          f"edges with PMID/DOI={sum(1 for e in data['edges'] if e['has_source_ids'])}, "
+          f"synthetic_csv nodes={data['synthetic_csv']['meta']['counts']['nodes']}, "
+          f"edges={data['synthetic_csv']['meta']['counts']['edges']}, "
+          f"burrow geometry={len(data['synthetic_csv']['burrow_geometry'])}")
 
 
 if __name__ == "__main__":
