@@ -422,6 +422,10 @@
   const markerListEl = document.getElementById("marker-list");
   const markerEditorEl = document.getElementById("marker-editor");
   const markerEvidenceEl = document.getElementById("marker-evidence");
+  const markerCompareEl = document.getElementById("marker-compare");
+  const printBtn = document.getElementById("print-summary-btn");
+  const printPhoto = document.getElementById("print-include-photo");
+  const printEl = document.getElementById("print-summary");
   let photoUrl = null;
   let markers = []; // {n, points: [[x,y],...], closed, finding, site}
   let selected = null;
@@ -522,6 +526,7 @@
 
   function renderMarkers() {
     photoClear.disabled = !markers.length;
+    if (printBtn) printBtn.disabled = !markers.length;
     photoFrame.querySelectorAll(".marker").forEach((el) => el.remove());
     photoDraw.innerHTML = "";
     markers.forEach((m) => {
@@ -552,7 +557,51 @@
     markerListEl.querySelectorAll("a[data-n]").forEach((a) => a.addEventListener("click", (ev) => {
       ev.preventDefault(); selected = Number(a.dataset.n); renderMarkers();
     }));
+    renderCompare();
     renderEditor();
+  }
+
+  // Side-by-side comparison of all markers, grouped by finding: which
+  // markers, which body sites, whether the graph has a node for it, and
+  // what its best mechanism path and sources look like. Only what the
+  // data holds; a finding without a node says so.
+  function renderCompare() {
+    if (!markerCompareEl) return;
+    if (markers.length < 2) { markerCompareEl.innerHTML = ""; return; }
+    const groups = new Map();
+    markers.forEach((m) => {
+      const key = m.finding || "";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(m);
+    });
+    const rows = [...groups.entries()].map(([term, ms]) => {
+      const f = findingRow(term);
+      const nums = ms.map((m) => m.n).join(", ");
+      const sites = [...new Set(ms.map((m) => (siteRow(m.site) || {}).local_term).filter(Boolean))].join(", ") || "—";
+      if (!f) {
+        return `<tr><td>소견 미선택</td><td>${esc(nums)}</td><td>${esc(sites)}</td><td colspan="3" class="small">소견을 고르면 비교에 나옵니다.</td></tr>`;
+      }
+      if (!f.matched_node_ids.length) {
+        return `<tr><td>${esc(f.local_term)}</td><td>${esc(nums)}</td><td>${esc(sites)}</td><td colspan="3" class="small">그래프에 노드 없음</td></tr>`;
+      }
+      const paths = D.mechanism_paths.filter((p) => f.matched_node_ids.includes(p.target));
+      const best = paths.reduce((a, p) => (!a || p.score > a.score ? p : a), null);
+      const pmids = new Set();
+      paths.forEach((p) => p.edge_keys.forEach((k) => {
+        const e = edgesByKey.get(k);
+        if (e && e.has_source_ids) e.source_ids.pmid.forEach((x) => pmids.add(x));
+      }));
+      const flagged = paths.filter((p) => p.contains_unsupported_edge).length;
+      return `<tr><td>${esc(f.local_term)}</td><td>${esc(nums)}</td><td>${esc(sites)}</td>` +
+        `<td>${paths.length}</td>` +
+        `<td>${best ? best.score.toFixed(3) + `<div class="small">${best.node_ids.map((n) => esc(label(n))).join(" → ")}</div>` : "—"}</td>` +
+        `<td>${pmids.size ? [...pmids].map((x) => `<a href="${pubmedUrl(x)}" target="_blank" rel="noopener">${esc(x)}</a>`).join(", ") : "없음"}` +
+        (flagged ? `<div class="badge bad">근거 확인 안 된 경로 ${flagged}개</div>` : "") + `</td></tr>`;
+    });
+    markerCompareEl.innerHTML = `<h3>표시 비교</h3>` +
+      `<table class="compare"><thead><tr><th>소견</th><th>표시</th><th>부위</th><th>경로 수</th><th>최고 점수 경로</th><th>PMID</th></tr></thead>` +
+      `<tbody>${rows.join("")}</tbody></table>` +
+      `<p class="small">점수는 검증 우선순위 초안이며 인과 판정이 아닙니다.</p>`;
   }
 
   function renderEditor() {
@@ -637,6 +686,92 @@
       html += `</div>`;
     }
     markerEvidenceEl.innerHTML = html;
+  }
+
+
+  // ------------------------------------------------------------ printable summary
+  // One page with the marked lesions and what the graph and its cited
+  // literature say about each. Built only when the user presses the button;
+  // the photo goes in only if the user ticked the box. Printing (or saving
+  // as PDF) happens in the user's own browser; nothing is sent or stored.
+  function summaryPaths(nodeId) {
+    return D.mechanism_paths.filter((x) => x.target === nodeId);
+  }
+  function summaryPmids(paths) {
+    const out = new Map();
+    paths.forEach((p) => p.edge_keys.forEach((k) => {
+      const e = edgesByKey.get(k);
+      if (e && e.has_source_ids) e.source_ids.pmid.forEach((x) => out.set(x, e));
+    }));
+    return out;
+  }
+  function summaryHtml(includePhoto) {
+    const when = new Date();
+    const stamp = `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, "0")}-${String(when.getDate()).padStart(2, "0")} ` +
+      `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
+    let html = `<h1>옴 인과 지식그래프 열람기: 병변 표시 요약</h1>` +
+      `<p class="print-disclaimer"><strong>연구용 시제품입니다. 임상 의사결정 도구가 아닙니다.</strong> ` +
+      `병변 위치와 소견은 사용자가 직접 표시했고, 자동 판독은 하지 않았습니다. 아래 경로와 근거는 지식그래프와 인용 문헌이 말하는 내용이며 진단이나 치료 권고가 아닙니다. ` +
+      `현재 그래프는 합성 예시 데이터입니다.</p>` +
+      `<p class="small">만든 시각 ${esc(stamp)} · 저장소 커밋 ${esc(D.meta.repo_commit || "알 수 없음")} · 데이터 생성 ${esc(D.meta.built_at)}</p>`;
+    if (includePhoto && photoUrl) {
+      html += `<div class="print-photo"><div class="print-frame"><img src="${esc(photoUrl)}" alt="표시한 사진">` +
+        `<svg viewBox="0 0 100 100" preserveAspectRatio="none">` +
+        markers.filter((m) => m.points.length > 1).map((m) =>
+          `<${m.closed ? "polygon" : "polyline"} points="${pointsAttr(m.points)}" class="stroke${m.closed ? " closed" : ""}"/>`).join("") +
+        `</svg>` +
+        markers.map((m) => { const at = markerAnchor(m); return `<span class="print-num" style="left:${at[0]}%;top:${at[1]}%">${m.n}</span>`; }).join("") +
+        `</div></div>`;
+    } else {
+      html += `<p class="small">사진은 이 요약에 넣지 않았습니다.</p>`;
+    }
+    const refs = new Map();
+    html += `<table class="print-table"><thead><tr><th>번호</th><th>표시</th><th>소견</th><th>부위</th><th>지식그래프 경로와 근거</th></tr></thead><tbody>`;
+    markers.forEach((m) => {
+      const f = findingRow(m.finding), st = siteRow(m.site);
+      let ev = "";
+      if (!f) {
+        ev = "소견을 고르지 않았습니다.";
+      } else if (!f.matched_node_ids.length) {
+        ev = "현재 지식그래프에 이 소견 노드가 없어 보여줄 근거가 없습니다.";
+      } else {
+        ev = f.matched_node_ids.map((id) => {
+          const paths = summaryPaths(id);
+          const pm = summaryPmids(paths);
+          pm.forEach((e, x) => refs.set(x, e));
+          let t = `<div><strong>${esc(label(id))}</strong> (${esc(PROVENANCE_KO[nodesById.get(id).provenance] || "")})</div>`;
+          t += paths.length ? `<ul>` + paths.map((p) =>
+            `<li>${p.node_ids.map((n) => esc(label(n))).join(" → ")} · 점수 ${p.score.toFixed(3)}` +
+            (p.contains_unsupported_edge ? " · <strong>근거 확인 안 된 간선 포함</strong>" : "") +
+            (p.missing_evidence_edges ? ` · 근거 라벨 없는 간선 ${p.missing_evidence_edges}개` : "") + `</li>`).join("") + `</ul>`
+            : `<div>이 노드로 이어지는 기전 경로가 없습니다.</div>`;
+          t += pm.size ? `<div>출처: ${[...pm.keys()].map((x) => "PMID " + esc(x)).join(", ")}</div>`
+            : (paths.length ? `<div>경로 간선에 PMID·DOI가 없습니다.</div>` : "");
+          return t;
+        }).join("");
+      }
+      html += `<tr><td>${m.n}</td><td>${esc(shapeText(m))}</td>` +
+        `<td>${f ? esc(f.local_term) + (f.ontology_id ? `<br><span class="small">${esc(f.ontology_id)} ${esc(f.ontology_label || "")}</span>` : `<br><span class="small">표준 용어 없음</span>`) : "—"}</td>` +
+        `<td>${st ? esc(st.local_term) + (st.ontology_id ? `<br><span class="small">${esc(st.ontology_id)} ${esc(st.ontology_label || "")}</span>` : "") : "—"}</td>` +
+        `<td>${ev}</td></tr>`;
+    });
+    html += `</tbody></table>`;
+    if (refs.size) {
+      html += `<h2>출처 목록</h2><ul class="print-refs">` + [...refs.entries()].map(([x, e]) =>
+        `<li>PMID ${esc(x)} — ${esc(label(e.source))} → ${esc(label(e.target))}` +
+        (e.evidence_status ? ` (${esc(e.evidence_status_ko || e.evidence_status)})` : "") +
+        ` · https://pubmed.ncbi.nlm.nih.gov/${esc(x)}/</li>`).join("") + `</ul>`;
+    }
+    html += `<p class="small">점수는 저장소의 메타패스 순위화(근거 라벨 강도 평균 × 방향 일관성)로, 검증 우선순위 초안일 뿐 인과 판정이 아닙니다.</p>`;
+    return html;
+  }
+  if (printBtn) {
+    printBtn.addEventListener("click", () => {
+      if (!markers.length) return;
+      printEl.innerHTML = summaryHtml(printPhoto.checked);
+      window.print();
+    });
+    window.addEventListener("afterprint", () => { printEl.innerHTML = ""; });
   }
 
   // ------------------------------------------------------------ start
