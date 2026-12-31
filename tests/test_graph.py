@@ -7,6 +7,7 @@ from scabies_kg.graph import KnowledgeGraph
 class TestSampleGraph(unittest.TestCase):
     def test_sample_graph_builds(self):
         kg = build_sample_graph()
+        # 14/13 since PR #5 added the arginine kinase (SsAK-1) node and edge.
         self.assertEqual(len(kg.nodes), 14)
         self.assertEqual(len(kg.edges), 13)
 
