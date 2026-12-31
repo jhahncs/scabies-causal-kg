@@ -422,6 +422,7 @@
   const markerListEl = document.getElementById("marker-list");
   const markerEditorEl = document.getElementById("marker-editor");
   const markerEvidenceEl = document.getElementById("marker-evidence");
+  const markerCompareEl = document.getElementById("marker-compare");
   const printBtn = document.getElementById("print-summary-btn");
   const printPhoto = document.getElementById("print-include-photo");
   const printEl = document.getElementById("print-summary");
@@ -556,7 +557,51 @@
     markerListEl.querySelectorAll("a[data-n]").forEach((a) => a.addEventListener("click", (ev) => {
       ev.preventDefault(); selected = Number(a.dataset.n); renderMarkers();
     }));
+    renderCompare();
     renderEditor();
+  }
+
+  // Side-by-side comparison of all markers, grouped by finding: which
+  // markers, which body sites, whether the graph has a node for it, and
+  // what its best mechanism path and sources look like. Only what the
+  // data holds; a finding without a node says so.
+  function renderCompare() {
+    if (!markerCompareEl) return;
+    if (markers.length < 2) { markerCompareEl.innerHTML = ""; return; }
+    const groups = new Map();
+    markers.forEach((m) => {
+      const key = m.finding || "";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(m);
+    });
+    const rows = [...groups.entries()].map(([term, ms]) => {
+      const f = findingRow(term);
+      const nums = ms.map((m) => m.n).join(", ");
+      const sites = [...new Set(ms.map((m) => (siteRow(m.site) || {}).local_term).filter(Boolean))].join(", ") || "—";
+      if (!f) {
+        return `<tr><td>소견 미선택</td><td>${esc(nums)}</td><td>${esc(sites)}</td><td colspan="3" class="small">소견을 고르면 비교에 나옵니다.</td></tr>`;
+      }
+      if (!f.matched_node_ids.length) {
+        return `<tr><td>${esc(f.local_term)}</td><td>${esc(nums)}</td><td>${esc(sites)}</td><td colspan="3" class="small">그래프에 노드 없음</td></tr>`;
+      }
+      const paths = D.mechanism_paths.filter((p) => f.matched_node_ids.includes(p.target));
+      const best = paths.reduce((a, p) => (!a || p.score > a.score ? p : a), null);
+      const pmids = new Set();
+      paths.forEach((p) => p.edge_keys.forEach((k) => {
+        const e = edgesByKey.get(k);
+        if (e && e.has_source_ids) e.source_ids.pmid.forEach((x) => pmids.add(x));
+      }));
+      const flagged = paths.filter((p) => p.contains_unsupported_edge).length;
+      return `<tr><td>${esc(f.local_term)}</td><td>${esc(nums)}</td><td>${esc(sites)}</td>` +
+        `<td>${paths.length}</td>` +
+        `<td>${best ? best.score.toFixed(3) + `<div class="small">${best.node_ids.map((n) => esc(label(n))).join(" → ")}</div>` : "—"}</td>` +
+        `<td>${pmids.size ? [...pmids].map((x) => `<a href="${pubmedUrl(x)}" target="_blank" rel="noopener">${esc(x)}</a>`).join(", ") : "없음"}` +
+        (flagged ? `<div class="badge bad">근거 확인 안 된 경로 ${flagged}개</div>` : "") + `</td></tr>`;
+    });
+    markerCompareEl.innerHTML = `<h3>표시 비교</h3>` +
+      `<table class="compare"><thead><tr><th>소견</th><th>표시</th><th>부위</th><th>경로 수</th><th>최고 점수 경로</th><th>PMID</th></tr></thead>` +
+      `<tbody>${rows.join("")}</tbody></table>` +
+      `<p class="small">점수는 검증 우선순위 초안이며 인과 판정이 아닙니다.</p>`;
   }
 
   function renderEditor() {

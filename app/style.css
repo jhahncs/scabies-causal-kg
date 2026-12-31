@@ -186,3 +186,8 @@ table.data tr.row-bad td { background: #fdf3f2; }
   .print-table ul { margin: 2pt 0; padding-left: 14pt; }
   .print-refs { font-size: 9pt; }
 }
+
+/* Marker comparison (2026-12-31) */
+table.compare { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 4px; }
+table.compare th, table.compare td { border: 1px solid var(--line); padding: 4px 5px; text-align: left; vertical-align: top; }
+table.compare th { background: #eef1f4; }

@@ -103,6 +103,20 @@ const ev = d.getElementById("marker-evidence").textContent.replace(/\s+/g, " ");
 assert.match(ev, /HP:0200034/);
 assert.match(ev, /UBERON:0036252/);
 assert.match(ev, /이 소견으로 이어지는 기전 경로/);
+// Comparison table: appears with 2+ markers, grouped by finding.
+const cmp = d.getElementById("marker-compare");
+const cmpText = cmp.textContent.replace(/\s+/g, " ");
+assert.match(cmpText, /표시 비교/);
+assert.strictEqual(cmp.querySelectorAll("tbody tr").length, 2);
+const cells = (tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent.trim());
+const cmpRows = [...cmp.querySelectorAll("tbody tr")].map(cells);
+assert.deepStrictEqual(cmpRows[0].slice(0, 2), ["소견 미선택", "1, 3"]);
+assert.deepStrictEqual(cmpRows[1].slice(0, 3), ["papule", "2", "interdigital space"]);
+assert.match(cmpText, /인과 판정이 아닙니다/);
+for (const e of D.edges.filter((x) => x.has_source_ids && x.target === "PHENO_PAPULE")) {
+  for (const pmid of e.source_ids.pmid) assert.ok(cmp.querySelector(`a[href="https://pubmed.ncbi.nlm.nih.gov/${pmid}/"]`));
+}
+
 // Printable summary: built only on the button, photo only when ticked.
 let printed = 0;
 w.print = () => { printed += 1; };
@@ -135,6 +149,7 @@ d.getElementById("print-include-photo").checked = false;
 const fsel2 = d.getElementById("m-finding");
 fsel2.value = "nodule"; fsel2.dispatchEvent(new w.Event("change"));
 assert.match(d.getElementById("marker-evidence").textContent, /이 소견 노드가 없어/);
+assert.ok([...d.querySelectorAll("#marker-compare tbody tr")].some((tr) => /^nodule/.test(tr.textContent.trim()) && /그래프에 노드 없음/.test(tr.textContent)));
 d.getElementById("m-delete").click();
 assert.strictEqual(d.querySelectorAll("#photo-frame .marker").length, 2);
 assert.strictEqual(d.querySelectorAll("#photo-draw polygon").length, 0);
