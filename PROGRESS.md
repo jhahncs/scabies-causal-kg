@@ -146,8 +146,28 @@
 - 실행: `python3 main.py --validate-time` → 합성·앵커·CSV 그래프 모두 경고 0개, 어긋난 예시 경고 2개. 테스트 119개 통과 (신규 7개). Claude 백로그는 7번(PanDerm 실제 출력 형태, GPU 결과 대기)만 남았다.
 - Ahn 결정 필요: PR #5·#6 병합 여부, GPU 서버 실행 결과 전달.
 
+## Day 19 — 2026-12-29 (PR #5 병합 후속 정리, 깨진 테스트 복구)
+- 시작 전 동기화: 원격 main `d0b2856`. Day 18 이후 PR #5(Th17 근거)·#6(열람기)·#7(Pages)·#8(사진 표시)·#9(방글이 계정 구조, 병합 `3440c52`)·#10(자유곡선)이 모두 병합됐고 열린 PR·이슈 0개. 코드 파일 4개(main.py, metapath.py, sample_data.py, test_anchors.py)를 원격에서 받아 반영했다. app/·paper/는 로컬에 받지 않았고 PR 브랜치를 main에서 따므로 원격 파일은 유지된다.
+- 발견: PR #5가 SsAK-1 노드·간선 추가와 보체 억제제→Th17 `unverified` 강등을 했지만 옛 기대값 테스트 2개(test_graph 노드 13·간선 12, test_metapath 보체 경로 1.000)를 갱신하지 않아 병합된 main에서 테스트가 실패 중이었다.
+- 수정: 노드 14·간선 13, 보체 경로 0.600으로 고치고 아르기닌 키나아제 경로 1.000과 순서(보체 < protease 0.700 < 아르기닌)를 고정. 근거 출처 테스트 1개 추가(PMID 36451837 supported_in_vitro, PMID 25730203 association_only, 보체 간선은 unverified이고 source_pmid 없음).
+- 실행: `python3 main.py` → nodes=14, edges=13. `python3 main.py --metapath` → 0.700/0.600/1.000/0.550. 테스트 120개 통과 (신규 1개).
+- Ahn 결정 필요: 이 PR 병합 여부. GPU 서버 실행 결과는 여전히 대기 중.
+
+## Day 20 — 2026-12-30 (열람기 데이터 후속 점검)
+- 시작 전 확인: 원격 main `d0b2856` 그대로, 새 Claude PR·이슈 없음(열린 PR·이슈 0개). Day 19 PR이 원격에 없어 그 변경이 로컬에만 남아 있음을 확인하고 오늘 PR에 함께 포함했다.
+- 원격 `app/`·`paper/manuscript.md`를 받아 빌드 확인: `python3 app/build_data.py` → 노드 19·간선 18, 기전 경로 11개, PMID/DOI 간선 2개. 열람기 데이터는 PR #5 병합 후 그래프를 그대로 반영한다.
+- 낡은 표기 수정: `app/README.md`·`app/index.html` 개수 18·17→19·18, `app/PLAN.md` 현재 사실(PMID 없음·보체 경로 1.000)을 병합 후 상태로 갱신. 앱 테스트에 개수·PMID 2개·보체 0.600<아르기닌 1.000 고정 테스트 추가(앱 15개, 본체 120개 통과).
+- Ahn 결정 필요: 이 PR 병합 여부(Day 19 포함). GPU 결과 대기 중.
+
+## Day 21 — 2026-12-31 (합성 CSV 그래프를 열람기 두 번째 데이터셋으로, 데이터 쪽)
+- 시작 전 확인: 원격 main `d0b2856` 그대로. 새 Claude PR #12(표시한 병변 인쇄용 요약, app/PLAN.md 다음 할 일 0번)가 열려 있고 방글이 PR #11(Day 19–20)도 아직 병합 전이다. 열린 이슈 0개. PR #12 요약을 `claude-analysis/2026-12-31-pr12-print-summary.md`에 저장했다. 병합 전이라 코드는 반영하지 않았고, 오늘 작업은 PR #11·#12가 건드리는 app.js/index.html을 피해서 골랐다. Claude 백로그는 7번(PanDerm 실제 출력 형태, GPU 결과 대기)만 남았다.
+- `app/build_data.py`: 노드/간선 직렬화를 `serialize_nodes`/`serialize_edges`로 분리하고, 합성 CSV 그래프(`load_csv_dir(examples/synthetic_csv)`)를 `synthetic_csv` 두 번째 데이터셋으로 생성 데이터에 추가했다. 노드 19·간선 18, 전부 관측 간선, 인과 간선 0이라 기전 경로는 빈 목록으로 명시한다(관측과 추론 분리 유지). 굴 자국 기하는 노드 속성(`computed_length_px`·`tortuosity` 등)과 `burrow_geometry` 요약에 실린다. 폴리라인 없는 SYN_B003은 기하를 만들지 않는다.
+- 화면에서 데이터셋을 고르는 UI와 노드 상세 기하 표시는 아직 없다. PR #11·#12 병합 뒤 다음 단계로 한다.
+- 실행: `python3 app/build_data.py` → 기존 노드 19·간선 18·기전 경로 11·PMID 간선 2개에 `synthetic_csv nodes=19, edges=18, burrow geometry=2` 추가. `python3 main.py` → 노드 14·간선 13. 본체 테스트 120개, 앱 테스트 17개(신규 2개) 통과.
+- Ahn 결정 필요: PR #11·#12 병합 여부. GPU 서버 실행 결과는 여전히 대기 중.
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 19: GPU 결과 도착 시 PanDerm Large 실제 추론 검증(pooling·차원, 백로그 7번). 그 전에는 PR #5·#6 병합 결정에 따라 후속 정리.
+- Day 22: GPU 결과 도착 시 PanDerm Large 실제 추론 검증(pooling·차원, 백로그 7번). 그 전에는 PR #11·#12 병합 뒤 열람기에서 합성 CSV 데이터셋을 고르는 UI + 노드 상세 굴 기하 표시(app/PLAN.md 다음 할 일 1번 나머지).
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.

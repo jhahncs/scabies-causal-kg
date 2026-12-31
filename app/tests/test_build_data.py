@@ -24,7 +24,7 @@ for p in (str(APP_DIR), str(REPO_ROOT)):
         sys.path.insert(0, p)
 
 import build_data  # noqa: E402
-from scabies_kg import build_anchored_sample_graph  # noqa: E402
+from scabies_kg import build_anchored_sample_graph, load_csv_dir  # noqa: E402
 
 
 class BuildDataTest(unittest.TestCase):
@@ -43,6 +43,27 @@ class BuildDataTest(unittest.TestCase):
             (e["source"], e["type"], e["target"]) for e in self.data["edges"]
         )
         self.assertEqual(app_edges, repo_edges)
+
+    def test_counts_and_pr5_evidence_reflected(self) -> None:
+        # Day 20: after PR #5 merged, the viewer data must reflect the
+        # new graph (19 nodes / 18 edges), not the pre-merge 18/17.
+        self.assertEqual(self.data["meta"]["counts"],
+                         {"nodes": 19, "edges": 18})
+        node_ids = {n["id"] for n in self.data["nodes"]}
+        self.assertIn("MITE_ARGININE_KINASE", node_ids)
+        with_ids = {e["key"]: e["source_ids"]["pmid"]
+                    for e in self.data["edges"] if e["has_source_ids"]}
+        self.assertEqual(with_ids, {
+            "MITE_ARGININE_KINASE|modulates|TH17": ["36451837"],
+            "TH17|causes|PHENO_PAPULE": ["25730203"],
+        })
+        scores = {p["source"]: p["score"]
+                  for p in self.data["mechanism_paths"]
+                  if p["target"] == "PHENO_PAPULE"}
+        self.assertAlmostEqual(scores["MITE_COMPLEMENT_INHIBITOR"], 0.6)
+        self.assertAlmostEqual(scores["MITE_ARGININE_KINASE"], 1.0)
+        self.assertLess(scores["MITE_COMPLEMENT_INHIBITOR"],
+                        scores["MITE_ARGININE_KINASE"])
 
     def test_marked_synthetic_with_disclaimer(self) -> None:
         meta = self.data["meta"]
@@ -64,8 +85,8 @@ class BuildDataTest(unittest.TestCase):
         self.assertEqual(by_type["treated_by"], "observation")
 
     def test_no_source_ids_invented(self) -> None:
-        # The repo's KG edges carry no PMID/DOI today; the viewer must
-        # say so rather than fill one in.
+        # Shown ids must be stored on that same edge in the repo; the
+        # viewer never fills one in.
         kg, _ = build_anchored_sample_graph()
         keys = build_data.PMID_KEYS + build_data.DOI_KEYS
         repo_ids = {
@@ -162,6 +183,41 @@ class BuildDataTest(unittest.TestCase):
                     build_data.build()
             finally:
                 build_data.REVIEWS = original
+
+    def test_synthetic_csv_dataset_is_observation_only(self) -> None:
+        # Day 21: second dataset, exactly the repo's synthetic CSV graph.
+        csv_kg, _ = load_csv_dir(build_data.SYNTHETIC_CSV_DIR)
+        ds = self.data["synthetic_csv"]
+        self.assertEqual({n["id"] for n in ds["nodes"]}, set(csv_kg.nodes))
+        self.assertEqual(
+            sorted((e["source"], e["type"], e["target"]) for e in ds["edges"]),
+            sorted((e.source, e.type.value, e.target) for e in csv_kg.edges))
+        self.assertTrue(ds["meta"]["all_data_synthetic"])
+        self.assertEqual(ds["meta"]["counts"], {"nodes": 19, "edges": 18})
+        self.assertEqual(ds["meta"]["causal_edges"], 0)
+        self.assertEqual(ds["mechanism_paths"], [])
+        self.assertEqual({e["category"] for e in ds["edges"]}, {"observation"})
+        self.assertEqual(ds["meta"]["causal_direction_warnings"], [])
+        self.assertEqual(ds["meta"]["edge_type_warnings"], [])
+        self.assertTrue(all(n["provenance"] == "synthetic_csv"
+                            for n in ds["nodes"]))
+
+    def test_synthetic_csv_burrow_geometry_rides_along(self) -> None:
+        ds = self.data["synthetic_csv"]
+        burrows = {n["id"]: n["properties"] for n in ds["nodes"]
+                   if n["type"] == "BurrowTrack"}
+        self.assertAlmostEqual(burrows["SYN_B001"]["computed_length_px"],
+                               82.51, places=2)
+        self.assertAlmostEqual(burrows["SYN_B001"]["tortuosity"], 1.083, places=3)
+        self.assertAlmostEqual(burrows["SYN_B002"]["computed_length_px"],
+                               95.37, places=2)
+        # No polyline -> no invented geometry.
+        self.assertNotIn("computed_length_px", burrows["SYN_B003"])
+        self.assertEqual([g["burrow_id"] for g in ds["burrow_geometry"]],
+                         ["SYN_B001", "SYN_B002"])
+        self.assertTrue(all(g["within_tolerance"]
+                            for g in ds["burrow_geometry"]))
+
 
     def test_photo_choices_link_only_to_existing_nodes(self) -> None:
         photo = self.data["photo"]
