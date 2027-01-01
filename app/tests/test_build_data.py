@@ -262,6 +262,28 @@ class BuildDataTest(unittest.TestCase):
         self.assertIn("굴 자국 기하 (관측 측정)", js)
         self.assertIn("mm로 환산하지 않으며", js)
 
+    def test_node_note_comes_from_manuscript(self) -> None:
+        note = self.data["node_notes"]["local:scabies"]
+        self.assertTrue(note["manuscript_heading"].startswith("4.1"))
+        self.assertIn(note["manuscript_text"], self.manuscript)
+        self.assertIn("HP_6000899", note["manuscript_text"])
+        node_ids = {n["id"] for n in self.data["nodes"]}
+        for node_id in self.data["node_notes"]:
+            self.assertIn(node_id, node_ids)
+
+    def test_node_note_for_missing_node_is_rejected(self) -> None:
+        bad = {"notes": [{"node": "NOT_A_NODE", "manuscript_heading": "### 4.1"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "node_notes.json"
+            path.write_text(json.dumps(bad), encoding="utf-8")
+            original = build_data.NODE_NOTES
+            build_data.NODE_NOTES = path
+            try:
+                with self.assertRaises(ValueError):
+                    build_data.build()
+            finally:
+                build_data.NODE_NOTES = original
+
     def test_written_js_is_valid_payload(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             json_path, js_path = build_data.write(self.data, Path(tmp))
