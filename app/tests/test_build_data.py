@@ -250,6 +250,18 @@ class BuildDataTest(unittest.TestCase):
         self.assertIn('<section id="print-summary" class="print-only" aria-hidden="true"></section>', html)
         self.assertIn('<input type="checkbox" id="print-include-photo">', html)
 
+    def test_dataset_picker_and_burrow_geometry_ui(self) -> None:
+        html = (APP_DIR / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<select id="dataset-select">', html)
+        self.assertIn('<option value="synthetic_csv">', html)
+        js = (APP_DIR / "app.js").read_text(encoding="utf-8")
+        # Graph tab switches datasets; photo marking keeps the anchored maps.
+        self.assertIn("D.synthetic_csv.nodes", js)
+        self.assertIn("const nodesById = new Map(D.nodes", js)
+        self.assertIn("인과 간선은 0개라 기전 경로는 없습니다", js)
+        self.assertIn("굴 자국 기하 (관측 측정)", js)
+        self.assertIn("mm로 환산하지 않으며", js)
+
     def test_written_js_is_valid_payload(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             json_path, js_path = build_data.write(self.data, Path(tmp))

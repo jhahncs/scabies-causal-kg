@@ -61,6 +61,12 @@
 
   <section id="tab-graph" class="tab-panel">
     <aside class="sidebar">
+      <label for="dataset-select">데이터셋</label>
+      <select id="dataset-select">
+        <option value="anchored" selected>앵커 병합 그래프 (합성 예시+OptimusKG 앵커)</option>
+        <option value="synthetic_csv">합성 CSV 관측 그래프 (인과 간선 없음)</option>
+      </select>
+      <p class="small" id="dataset-note"></p>
       <label for="search" class="sr-only">검색</label>
       <input id="search" type="search" placeholder="소견·요인·온톨로지 ID 검색 (예: papule, Th17, MONDO:0004525)">
       <div id="node-list"></div>
