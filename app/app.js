@@ -12,12 +12,29 @@
     return;
   }
 
+  // Anchored graph maps stay fixed: photo marking and print summary use them.
   const nodesById = new Map(D.nodes.map((n) => [n.id, n]));
   const edgesByKey = new Map(D.edges.map((e) => [e.key, e]));
+  // Graph tab can switch datasets (Day 22). synthetic_csv is observation-only:
+  // no causal edges, no mechanism paths, burrow geometry rides on nodes.
+  const DATASETS = {
+    anchored: { nodes: D.nodes, edges: D.edges, mechanism_paths: D.mechanism_paths,
+      note: "앵커 병합 그래프(합성 예시 + OptimusKG 앵커)입니다." },
+    synthetic_csv: D.synthetic_csv ? {
+      nodes: D.synthetic_csv.nodes, edges: D.synthetic_csv.edges,
+      mechanism_paths: D.synthetic_csv.mechanism_paths,
+      note: "합성 CSV 관측 그래프입니다. 전부 관측·기록 간선이고 인과 간선은 0개라 기전 경로는 없습니다. 병원 데이터가 아닙니다.",
+    } : null,
+  };
+  let curName = "anchored";
+  let cur = DATASETS.anchored;
+  let curNodesById = new Map(cur.nodes.map((n) => [n.id, n]));
+  let curEdgesByKey = new Map(cur.edges.map((e) => [e.key, e]));
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const PROVENANCE_KO = {
     synthetic_example: "합성 예시",
+    synthetic_csv: "합성 CSV 관측",
     optimuskg_anchor: "OptimusKG 앵커",
     local_node: "지역 노드",
     other: "기타",
@@ -40,7 +57,7 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   function label(id) {
-    const n = nodesById.get(id);
+    const n = curNodesById.get(id) || nodesById.get(id);
     return n ? n.label : id;
   }
   function nodeLink(id) {
@@ -115,7 +132,7 @@
   function renderList() {
     const q = searchEl.value.trim().toLowerCase();
     const groups = new Map();
-    D.nodes.filter((n) => !q || searchText(n).includes(q)).forEach((n) => {
+    cur.nodes.filter((n) => !q || searchText(n).includes(q)).forEach((n) => {
       if (!groups.has(n.type_ko)) groups.set(n.type_ko, []);
       groups.get(n.type_ko).push(n);
     });
@@ -137,10 +154,10 @@
   const positions = new Map();
 
   function layout() {
-    const tiers = [...new Set(D.nodes.map((n) => n.tier))].sort((a, b) => a - b);
+    const tiers = [...new Set(cur.nodes.map((n) => n.tier))].sort((a, b) => a - b);
     let maxRows = 0;
     tiers.forEach((tier, col) => {
-      const ns = D.nodes.filter((n) => n.tier === tier)
+      const ns = cur.nodes.filter((n) => n.tier === tier)
         .sort((a, b) => a.type.localeCompare(b.type) || a.label.localeCompare(b.label));
       maxRows = Math.max(maxRows, ns.length);
       ns.forEach((n, row) => positions.set(n.id, {
@@ -166,6 +183,8 @@
   function truncate(s, n) { return s.length > n ? s.slice(0, n - 1) + "…" : s; }
 
   function drawGraph() {
+    svg.innerHTML = ""; // redraw on dataset switch
+    positions.clear();
     const tiers = layout();
     const defs = el("defs", {}, svg);
     ["mechanism", "evidence", "observation", "association", "unsupported"].forEach((c) => {
@@ -184,7 +203,7 @@
     const edgeLayer = el("g", { class: "edges" }, svg);
     const nodeLayer = el("g", { class: "nodes" }, svg);
 
-    D.edges.forEach((e) => {
+    cur.edges.forEach((e) => {
       const a = positions.get(e.source), b = positions.get(e.target);
       if (!a || !b) return;
       const unsupported = e.flagged_unsupported;
@@ -210,7 +229,7 @@
       g.addEventListener("keydown", (ev) => { if (ev.key === "Enter") location.hash = `edge=${encodeURIComponent(e.key)}`; });
     });
 
-    D.nodes.forEach((n) => {
+    cur.nodes.forEach((n) => {
       const p = positions.get(n.id);
       const g = el("g", {
         class: `node prov-${n.provenance}`, "data-id": n.id, tabindex: 0,
@@ -269,14 +288,14 @@
   }
 
   function showNode(id) {
-    const n = nodesById.get(id);
+    const n = curNodesById.get(id);
     if (!n) return showNotFound(id);
     showTab("graph");
     const p = n.properties || {};
-    const incoming = D.edges.filter((e) => e.target === id);
-    const outgoing = D.edges.filter((e) => e.source === id);
-    const upstream = D.mechanism_paths.filter((x) => x.target === id && x.node_ids.length > 2);
-    const downstream = D.mechanism_paths.filter((x) => x.source === id && x.node_ids.length > 2);
+    const incoming = cur.edges.filter((e) => e.target === id);
+    const outgoing = cur.edges.filter((e) => e.source === id);
+    const upstream = cur.mechanism_paths.filter((x) => x.target === id && x.node_ids.length > 2);
+    const downstream = cur.mechanism_paths.filter((x) => x.source === id && x.node_ids.length > 2);
 
     let html = `<h2>${esc(n.label)}</h2>` +
       `<p><span class="badge">${esc(n.type_ko)} (${esc(n.type)})</span> ` +
@@ -300,6 +319,19 @@
       html += `<p class="small">점수는 저장소의 메타패스 순위화를 그대로 계산한 값으로, 검증 우선순위 초안일 뿐 인과 판정이 아닙니다. 점수 함수는 근거 라벨이 맞는지 검증하지 않습니다.</p>`;
     }
 
+    const geo = (D.synthetic_csv && D.synthetic_csv.burrow_geometry || [])
+      .find((g) => g.burrow_id === id);
+    if (geo) {
+      const f3 = (v) => (v === null || v === undefined ? "—" : Number(v).toFixed(3));
+      html += `<h3>굴 자국 기하 (관측 측정)</h3><table class="props">` +
+        `<tr><th>계산 길이</th><td>${f3(geo.length_px)} px (기록 ${esc(geo.recorded_length_px)} px, 비율 ${f3(geo.ratio)}, 10% 이내 ${geo.within_tolerance ? "예" : "아니오"})</td></tr>` +
+        `<tr><th>굴곡도</th><td>${f3(geo.tortuosity)} (직선이면 1)</td></tr>` +
+        `<tr><th>현 길이</th><td>${f3(geo.chord_px)} px</td></tr>` +
+        `<tr><th>경계상자</th><td>${f3(geo.bbox_width_px)} × ${f3(geo.bbox_height_px)} px</td></tr>` +
+        `<tr><th>방향 전환 각도</th><td>평균 ${f3(geo.mean_turn_angle_deg)}°, 최대 ${f3(geo.max_turn_angle_deg)}°</td></tr>` +
+        `</table><p class="small">중심선 폴리라인에서 계산한 관측값입니다. 배율 기준자가 없어 mm로 환산하지 않으며, 진드기 활동이나 경과 단계를 추론하지 않습니다.</p>`;
+    }
+
     html += `<h3>들어오는 간선 (${incoming.length})</h3>` +
       (incoming.length ? `<ul class="edges">${incoming.map((e) => edgeRow(e, "← " + nodeLink(e.source))).join("")}</ul>` : `<p class="small">없음</p>`);
     html += `<h3>나가는 간선 (${outgoing.length})</h3>` +
@@ -317,7 +349,7 @@
   }
 
   function showEdge(key) {
-    const e = edgesByKey.get(key);
+    const e = curEdgesByKey.get(key);
     if (!e) return showNotFound(key);
     showTab("graph");
     let html = `<h2>${nodeLink(e.source)} <span class="arrow">→</span> ${nodeLink(e.target)}</h2>` +
@@ -380,7 +412,7 @@
     renderEdgeTable();
   });
   function renderEdgeTable() {
-    const rows = D.edges.filter((e) => activeCats.has(e.category));
+    const rows = cur.edges.filter((e) => activeCats.has(e.category));
     edgeTable.innerHTML = `<thead><tr><th>출발</th><th>관계</th><th>도착</th><th>분류</th><th>근거 라벨</th><th>PMID·DOI</th><th>근거 상태·문헌 점검</th></tr></thead><tbody>` +
       rows.map((e) => `<tr class="${e.flagged_unsupported ? "row-bad" : ""}">` +
         `<td>${nodeLink(e.source)}</td><td>${edgeLink(e, relationText(e))}</td><td>${nodeLink(e.target)}</td>` +
@@ -774,10 +806,30 @@
     window.addEventListener("afterprint", () => { printEl.innerHTML = ""; });
   }
 
+  // ------------------------------------------------------------ dataset switch
+  const datasetSel = document.getElementById("dataset-select");
+  const datasetNote = document.getElementById("dataset-note");
+  function applyDataset(name) {
+    if (!DATASETS[name]) return;
+    curName = name;
+    cur = DATASETS[name];
+    curNodesById = new Map(cur.nodes.map((n) => [n.id, n]));
+    curEdgesByKey = new Map(cur.edges.map((e) => [e.key, e]));
+    if (datasetNote) datasetNote.textContent =
+      `${cur.note} 노드 ${cur.nodes.length} · 간선 ${cur.edges.length}. 사진 표시와 온톨로지 표는 앵커 그래프 기준 그대로입니다.`;
+    detailEl.innerHTML = `<p class="placeholder">왼쪽 목록이나 그림에서 노드를 고르세요.</p>`;
+    renderList();
+    drawGraph();
+    renderEdgeTable();
+  }
+  if (datasetSel) {
+    if (!DATASETS.synthetic_csv) datasetSel.querySelector('option[value="synthetic_csv"]').disabled = true;
+    datasetSel.addEventListener("change", () => applyDataset(datasetSel.value));
+    applyDataset("anchored");
+  }
+
   // ------------------------------------------------------------ start
   renderMarkers();
-  renderList();
-  drawGraph();
-  renderEdgeTable();
+  if (!datasetSel) { renderList(); drawGraph(); renderEdgeTable(); }
   route();
 })();
