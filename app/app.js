@@ -260,6 +260,14 @@
 
   // ------------------------------------------------------------ details
   const detailEl = document.getElementById("detail");
+  // 2027-01-02: print the current node/edge detail on one page, and on a
+  // narrow screen bring the detail into view once something is picked.
+  const DETAIL_PRINT_BTN = `<p class="detail-actions"><button type="button" class="detail-print">이 화면 인쇄</button></p>`;
+  const NARROW = "(max-width: 700px)";
+  function revealDetail() {
+    if (window.matchMedia && window.matchMedia(NARROW).matches && detailEl.scrollIntoView)
+      detailEl.scrollIntoView({ block: "start" });
+  }
 
   function pathItem(p) {
     const chain = p.node_ids.map(nodeLink).join(" <span class=\"arrow\">→</span> ");
@@ -347,7 +355,8 @@
     const extra = propsTable(p, ["ontology_id", "ontology_label", "mapping_relation", "mapping_source", "ontology"]);
     if (extra) html += `<h3>속성</h3>${extra}`;
     html += `<p class="small mono">id: ${esc(n.id)}</p>`;
-    detailEl.innerHTML = html;
+    detailEl.innerHTML = DETAIL_PRINT_BTN + html;
+    revealDetail();
 
     const nodeIds = new Set([id]);
     const edgeKeys = new Set();
@@ -394,7 +403,8 @@
 
     const extra = propsTable(e.properties, ["evidence_type", "relation"]);
     if (extra) html += `<h3>기타 속성</h3>${extra}`;
-    detailEl.innerHTML = html;
+    detailEl.innerHTML = DETAIL_PRINT_BTN + html;
+    revealDetail();
     highlight(new Set([e.source, e.target]), new Set([e.key]));
   }
 
@@ -806,14 +816,28 @@
     html += `<p class="small">점수는 저장소의 메타패스 순위화(근거 라벨 강도 평균 × 방향 일관성)로, 검증 우선순위 초안일 뿐 인과 판정이 아닙니다.</p>`;
     return html;
   }
+  function detailPrintHtml() {
+    const copy = detailEl.cloneNode(true);
+    copy.querySelectorAll(".detail-actions, button").forEach((b) => b.remove());
+    return `<h1>옴 인과 지식그래프 열람기: 상세 화면</h1>` +
+      `<p class="print-disclaimer"><strong>연구용 시제품입니다. 임상 의사결정 도구가 아닙니다.</strong> ` +
+      `아래 내용은 지식그래프와 인용 문헌이 말하는 것이며 진단이나 치료 권고가 아닙니다. 현재 그래프는 합성 예시 데이터입니다.</p>` +
+      `<p class="small">데이터셋 ${esc(curName)} · 저장소 커밋 ${esc(D.meta.repo_commit || "알 수 없음")} · 데이터 생성 ${esc(D.meta.built_at)}</p>` +
+      copy.innerHTML;
+  }
+  detailEl.addEventListener("click", (ev) => {
+    if (!ev.target.closest || !ev.target.closest(".detail-print")) return;
+    printEl.innerHTML = detailPrintHtml();
+    window.print();
+  });
   if (printBtn) {
     printBtn.addEventListener("click", () => {
       if (!markers.length) return;
       printEl.innerHTML = summaryHtml(printPhoto.checked);
       window.print();
     });
-    window.addEventListener("afterprint", () => { printEl.innerHTML = ""; });
   }
+  window.addEventListener("afterprint", () => { printEl.innerHTML = ""; });
 
   // ------------------------------------------------------------ dataset switch
   const datasetSel = document.getElementById("dataset-select");

@@ -168,5 +168,21 @@ assert.strictEqual(d.querySelectorAll("#photo-draw polygon").length, 0);
 d.getElementById("photo-clear").click();
 assert.strictEqual(d.querySelectorAll("#photo-frame .marker").length, 0);
 
+// Detail print: the node detail prints with the disclaimer, without buttons.
+go("node=PHENO_PAPULE");
+const dp = d.querySelector("#detail .detail-print");
+assert.ok(dp, "detail print button");
+const before = printed;
+dp.click();
+assert.strictEqual(printed, before + 1);
+const dps = d.getElementById("print-summary");
+assert.match(dps.textContent, /임상 의사결정 도구가 아닙니다/);
+assert.match(dps.textContent, /Papule/);
+assert.strictEqual(dps.querySelectorAll("button").length, 0);
+w.dispatchEvent(new w.Event("afterprint"));
+assert.strictEqual(dps.innerHTML, "");
+go("edge=" + encodeURIComponent("TH17|causes|PHENO_PAPULE"));
+assert.ok(d.querySelector("#detail .detail-print"), "edge detail print button");
+
 assert.deepStrictEqual(errors, []);
 console.log("dom_check: all checks passed");
