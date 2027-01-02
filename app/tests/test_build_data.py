@@ -284,6 +284,14 @@ class BuildDataTest(unittest.TestCase):
             finally:
                 build_data.NODE_NOTES = original
 
+    def test_narrow_screen_layout_and_detail_print(self) -> None:
+        css = (APP_DIR / "style.css").read_text(encoding="utf-8")
+        self.assertIn("@media (max-width: 700px)", css)
+        js = (APP_DIR / "app.js").read_text(encoding="utf-8")
+        self.assertIn("detail-print", js)
+        # The detail print copy carries the research-prototype disclaimer.
+        self.assertIn("임상 의사결정 도구가 아닙니다", js.split("function detailPrintHtml")[1][:800])
+
     def test_written_js_is_valid_payload(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             json_path, js_path = build_data.write(self.data, Path(tmp))

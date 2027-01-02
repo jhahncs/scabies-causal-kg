@@ -191,3 +191,27 @@ table.data tr.row-bad td { background: #fdf3f2; }
 table.compare { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 4px; }
 table.compare th, table.compare td { border: 1px solid var(--line); padding: 4px 5px; text-align: left; vertical-align: top; }
 table.compare th { background: #eef1f4; }
+
+/* Detail print button (2027-01-02) */
+.detail-actions { margin: 0 0 6px; text-align: right; }
+.detail-actions button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+#print-summary .props, #print-summary table { border-collapse: collapse; width: 100%; }
+#print-summary .props th, #print-summary .props td { border: 1px solid #999; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+
+/* Narrow screens (2027-01-02): list and detail first, graph drawing last;
+   tabs and wide tables scroll sideways instead of squeezing. */
+@media (max-width: 700px) {
+  .disclaimer { font-size: 12px; padding: 6px 10px; }
+  header { padding: 8px 10px 0; }
+  header h1 { font-size: 17px; }
+  .tabs { display: flex; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+  .tab-panel { padding: 10px; }
+  #tab-graph.active { display: flex; flex-direction: column; gap: 10px; }
+  #tab-graph .sidebar { order: 1; }
+  #tab-graph .detail { order: 2; position: static; max-height: none; }
+  #tab-graph .canvas-wrap { order: 3; }
+  #node-list { max-height: 40vh; overflow: auto; }
+  .photo-side { position: static; max-height: none; }
+  table.data { display: block; overflow-x: auto; }
+  .detail .props { display: block; overflow-x: auto; }
+}
