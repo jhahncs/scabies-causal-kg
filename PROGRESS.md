@@ -174,8 +174,15 @@
 - 실행: `python3 app/build_data.py` → 노드 19·간선 18·기전 경로 11·PMID 간선 2개, synthetic_csv 노드 19·간선 18·굴 기하 2. 본체 테스트 120개, 앱 테스트 18개(신규 1개) 통과. jsdom 화면 검사(기존 dom_check + 전환·기하 확인) 통과 — SYN_B001 상세에 82.511px·굴곡도 1.083 표시 확인.
 - Ahn 결정 필요: 이 PR 병합 여부. GPU 서버 실행 결과는 여전히 대기 중이다.
 
+## Day 23 — 2027-01-02 (경로 비교 데이터·CLI, app/PLAN.md 3번)
+- 시작 전 확인: 원격 main `97b3ee0`(PR #14 Day 22 병합). 새 Claude PR #15(지역 옴 노드 §4.1 설명 + 데이터셋 전환 링크 오류 수정)가 열려 있다 — PLAN 2번의 노드 상세 쪽 구현이라 오늘 계획과 겹쳐, 요약을 `claude-analysis/2027-01-01-pr15-node-note.md`에 저장하고 병합 전 코드는 반영하지 않았다. 열린 이슈 0개. 백로그는 7번(PanDerm 실제 출력 형태, GPU 결과 대기)만 남았다.
+- 오늘 단계는 PR #15가 건드리는 `app/app.js`·`app/build_data.py`·`app/PLAN.md`를 피하려고 PLAN 3번(경로 비교)의 코어 데이터·CLI 쪽으로 골랐다. 열람기 화면 표시는 PR #15 병합 뒤에 붙인다.
+- `scabies_kg/metapath.py`에 `compare_paths_to(kg, target, sources)` 추가: 같은 소견으로 가는 기전 경로를 출발점이 달라도 한 순위로 놓고, 간선별 근거 라벨(`evidence_type`·`evidence_status`)과 출처 유무(PMID/DOI)를 나란히 담는다. 없는 근거·출처는 `None`으로 남겨 지어내지 않고, 관측·연관 간선은 인과 경로만 모으므로 들어오지 않는다. 모르는 노드는 거부한다.
+- 실행: `python3 main.py --compare-paths` → 구진(PHENO_PAPULE) 경로 4개가 아르기닌 키나아제 1.000(출처 2/2) > protease 0.700(출처 0/2) > 보체 억제제 0.600(unverified 간선 1개 표시) > IL17A 0.550(근거 미기록 1개) 순으로 나오고, B001은 행이 없다. 본체 테스트 125개(신규 5개), 앱 테스트 18개 통과.
+- Ahn 결정 필요: PR #15와 이 PR 병합 여부. GPU 서버 실행 결과는 여전히 대기 중이다.
+
 ## 다음 단계 후보 (하루에 하나씩)
-- Day 23: GPU 결과 도착 시 PanDerm Large 실제 추론 검증(pooling·차원, 백로그 7번). 그 전에는 app/PLAN.md 다음 할 일 2번(OptimusKG 커버리지 음성 결과를 local:scabies 노드 상세와 안내 탭에 표시).
+- Day 24: GPU 결과 도착 시 PanDerm Large 실제 추론 검증(pooling·차원, 백로그 7번). 그 전에는 PR #15 병합 뒤 열람기에 경로 비교 표 표시(PLAN 3번 화면 쪽), 또는 안내 탭에 OptimusKG 커버리지 음성 결과 표시(PLAN 2번 남은 쪽).
 
 ## 규칙
 - 매일 작은 단계 하나만 진행하고, 실행 방법·결과·다음 단계를 보고한다.

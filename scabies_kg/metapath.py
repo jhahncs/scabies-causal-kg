@@ -148,6 +148,69 @@ def rank_candidate_paths(
     return ranked
 
 
+def compare_paths_to(
+    kg: KnowledgeGraph,
+    target: str,
+    sources: list[str],
+    max_depth: int = 4,
+) -> list[dict]:
+    """Compare mechanism paths from several sources to one target.
+
+    app/PLAN.md item 3 (path comparison), data side: every path to the
+    same finding, ranked together, with each edge's evidence label and
+    source presence side by side so a well-sourced path and a flagged
+    one are distinguishable at a glance. Values are copied from the
+    graph as recorded; a missing evidence type or source stays ``None``
+    (shown as absent, never invented). Observation/association edges
+    cannot appear, because only causal paths are collected.
+    """
+    if target not in kg.nodes:
+        raise ValueError(f"Unknown target node: {target}")
+    unknown = [s for s in sources if s not in kg.nodes]
+    if unknown:
+        raise ValueError(f"Unknown source node(s): {unknown}")
+    rows: list[dict] = []
+    for source in sources:
+        for path in kg.find_causal_paths(source, target, max_depth=max_depth):
+            ranked = score_path(kg, path)
+            edges = [
+                {
+                    "source": edge.source,
+                    "target": edge.target,
+                    "type": edge.type.value,
+                    "evidence_type": edge.properties.get("evidence_type"),
+                    "evidence_status": edge.properties.get("evidence_status"),
+                    "source_pmid": edge.properties.get("source_pmid"),
+                    "source_doi": edge.properties.get("source_doi"),
+                    "has_source": bool(
+                        edge.properties.get("source_pmid")
+                        or edge.properties.get("source_doi")
+                    ),
+                }
+                for edge in path
+            ]
+            rows.append(
+                {
+                    "source": source,
+                    "target": target,
+                    "score": round(ranked.score, 3),
+                    "length": ranked.length,
+                    "node_ids": list(ranked.node_ids),
+                    "metapath": ranked.metapath.describe(),
+                    "missing_evidence_edges": ranked.missing_evidence_edges,
+                    "unverified_edges": sum(
+                        1 for e in edges if e["evidence_type"] == "unverified"
+                    ),
+                    "edges_with_source": sum(1 for e in edges if e["has_source"]),
+                    "edges": edges,
+                }
+            )
+    rows.sort(key=lambda r: (-r["score"], r["length"], r["node_ids"]))
+    for rank, row in enumerate(rows, start=1):
+        row["rank"] = rank
+    return rows
+
+
 def summarize_metapaths(ranked: list[RankedPath]) -> list[dict]:
     """Per-metapath instance count and best/mean score, best first."""
     groups: dict[Metapath, list[RankedPath]] = {}
