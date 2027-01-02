@@ -55,7 +55,11 @@ from scabies_kg import (
 )
 from scabies_kg.anchors import SCABIES_NODE_ID, anchor_node_id
 from scabies_kg.csv_input import CsvValidationError, load_csv_dir
-from scabies_kg.metapath import rank_candidate_paths, summarize_metapaths
+from scabies_kg.metapath import (
+    compare_paths_to,
+    rank_candidate_paths,
+    summarize_metapaths,
+)
 from scabies_kg.ols_lookup import (
     REVIEWED_VARIANTS,
     lookup_candidates,
@@ -323,6 +327,37 @@ def run_metapath() -> None:
           "evidence, not causal steps.")
 
 
+def run_compare_paths() -> None:
+    kg = build_sample_graph()
+    sources = [
+        "MITE_PROTEASE",
+        "MITE_COMPLEMENT_INHIBITOR",
+        "MITE_ARGININE_KINASE",
+        "IL17A",
+        "B001",
+    ]
+    rows = compare_paths_to(kg, "PHENO_PAPULE", sources)
+    print("Path comparison to PHENO_PAPULE (Day 23, app/PLAN.md item 3, "
+          "data side).")
+    print("Same finding, every mechanism path ranked together; evidence "
+          "labels and source presence are shown per edge, absent stays absent.")
+    for row in rows:
+        labels = " -> ".join(kg.nodes[n].label for n in row["node_ids"])
+        print(f"\n#{row['rank']} score={row['score']:.3f} "
+              f"length={row['length']} "
+              f"edges_with_source={row['edges_with_source']}/{row['length']} "
+              f"unverified={row['unverified_edges']} "
+              f"missing_evidence={row['missing_evidence_edges']}")
+        print(f"  {labels}")
+        for edge in row["edges"]:
+            source = edge["source_pmid"] or edge["source_doi"] or "no source"
+            print(f"    {edge['source']} -{edge['type']}-> {edge['target']}: "
+                  f"evidence={edge['evidence_type'] or 'unrecorded'}"
+                  f" status={edge['evidence_status'] or '-'} [{source}]")
+    print("\nB001 contributes no row: observation edges are not mechanism "
+          "steps. Scores rank what to test first, not causal verdicts.")
+
+
 def run_ols_lookup() -> None:
     mappings = load_ontology_mappings()
     results = lookup_candidates(mappings)
@@ -433,6 +468,11 @@ def main() -> None:
         "--metapath", action="store_true",
         help="Rank metapath explanations for candidate causal pairs (Day 10)",
     )
+    parser.add_argument(
+        "--compare-paths", action="store_true",
+        help="Compare all mechanism paths to one finding, per-edge "
+             "evidence and source presence (Day 23)",
+    )
     parser.add_argument("--panderm-preflight", action="store_true",
                         help="Check torch/CUDA/checkpoint/upstream readiness (Day 12)")
     parser.add_argument("--panderm-encode", default=None, metavar="IMAGE",
@@ -476,6 +516,8 @@ def main() -> None:
         run_ols_lookup()
     elif args.ols_review:
         run_ols_review()
+    elif args.compare_paths:
+        run_compare_paths()
     elif args.metapath:
         run_metapath()
     elif args.ontology_map is not None:
