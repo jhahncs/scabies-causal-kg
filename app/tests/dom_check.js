@@ -58,6 +58,18 @@ for (const e of D.edges.filter((x) => x.has_source_ids)) {
     assert.ok(d.querySelector(`#detail a[href="https://pubmed.ncbi.nlm.nih.gov/${pmid}/"]`), `PMID ${pmid} not shown on ${e.key}`);
   }
 }
+// Node note: local:scabies shows manuscript §4.1 verbatim.
+assert.match(go("node=" + encodeURIComponent("local:scabies")), /왜 OptimusKG 노드가 아니라 지역 노드인가.*4\.1/);
+// A link to an anchored node opens even while the graph tab shows the CSV dataset.
+const dsel = d.getElementById("dataset-select");
+if (dsel && D.synthetic_csv) {
+  dsel.value = "synthetic_csv"; dsel.dispatchEvent(new w.Event("change"));
+  assert.doesNotMatch(go("node=PHENO_PAPULE"), /찾지 못했습니다/);
+  assert.strictEqual(dsel.value, "anchored");
+  dsel.value = "synthetic_csv"; dsel.dispatchEvent(new w.Event("change"));
+  assert.doesNotMatch(go("edge=" + encodeURIComponent("TH17|causes|PHENO_PAPULE")), /찾지 못했습니다/);
+  assert.strictEqual(dsel.value, "anchored");
+}
 assert.match(go("node=does-not-exist"), /찾지 못했습니다/);
 
 const search = d.getElementById("search");

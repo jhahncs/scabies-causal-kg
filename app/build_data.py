@@ -51,6 +51,7 @@ from scabies_kg.schema import (  # noqa: E402
 
 MANUSCRIPT = REPO_ROOT / "paper" / "manuscript.md"
 REVIEWS = APP_DIR / "edge_reviews.json"
+NODE_NOTES = APP_DIR / "node_notes.json"
 SYNTHETIC_CSV_DIR = REPO_ROOT / "examples" / "synthetic_csv"
 OUT_DIR = APP_DIR / "generated"
 
@@ -422,6 +423,26 @@ def build() -> dict:
         if str(e.properties.get("evidence_status", "")).startswith("unsupported")
     }
 
+    # Node notes (2027-01-01): manuscript sections about one node, copied
+    # verbatim, e.g. the OptimusKG coverage negative result for local:scabies.
+    node_notes: dict[str, dict] = {}
+    if NODE_NOTES.exists():
+        for spec in json.loads(NODE_NOTES.read_text(encoding="utf-8"))["notes"]:
+            if spec["node"] not in kg.nodes:
+                raise ValueError(f"node_notes.json names a node not in the KG: {spec['node']}")
+            heading, body = manuscript_section(text, spec["manuscript_heading"])
+            numbers = cited_numbers(body)
+            missing = [n for n in numbers if n not in all_refs]
+            if missing:
+                raise ValueError(f"{heading} cites references not in the list: {missing}")
+            used_refs.update(numbers)
+            node_notes[spec["node"]] = {
+                "title_ko": spec.get("why_ko"),
+                "manuscript_heading": heading,
+                "manuscript_text": body,
+                "references": numbers,
+            }
+
     nodes = serialize_nodes(
         kg, lambda node_id: node_provenance(node_id, sample_ids))
     edges = serialize_edges(kg, reviews)
@@ -464,6 +485,7 @@ def build() -> dict:
         "synthetic_csv": synthetic_csv_dataset(),
         "ontology_mappings": mapping_rows,
         "photo": photo_choices(kg, mappings),
+        "node_notes": node_notes,
         "references": {str(n): all_refs[n] for n in sorted(used_refs)},
         "labels": {"category_ko": CATEGORY_KO},
     }

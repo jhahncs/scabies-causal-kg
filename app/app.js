@@ -288,6 +288,7 @@
   }
 
   function showNode(id) {
+    if (!curNodesById.has(id) && curName !== "anchored" && nodesById.has(id)) switchToAnchored();
     const n = curNodesById.get(id);
     if (!n) return showNotFound(id);
     showTab("graph");
@@ -309,6 +310,13 @@
         (p.mapping_source ? `<p class="small">확인: ${esc(p.mapping_source)}</p>` : "");
     }
 
+    const note = curName === "anchored" && D.node_notes ? D.node_notes[id] : null;
+    if (note) {
+      html += `<h3>${esc(note.title_ko || "논문 초안의 설명")}</h3>` +
+        `<p class="small">출처: 논문 초안 <code>paper/manuscript.md</code> — ${esc(note.manuscript_heading)} (본문을 그대로 옮김)</p>` +
+        `<div class="excerpt">${renderManuscript(note.manuscript_text)}</div>` +
+        (note.references.length ? `<ol class="refs">${note.references.map(referenceItem).join("")}</ol>` : "");
+    }
     html += `<h3>이 노드로 이어지는 기전 경로</h3>`;
     html += upstream.length ? `<ol class="paths">${upstream.map(pathItem).join("")}</ol>`
       : `<p class="small">두 단계 이상의 기전 경로가 없습니다.</p>`;
@@ -349,6 +357,7 @@
   }
 
   function showEdge(key) {
+    if (!curEdgesByKey.has(key) && curName !== "anchored" && edgesByKey.has(key)) switchToAnchored();
     const e = curEdgesByKey.get(key);
     if (!e) return showNotFound(key);
     showTab("graph");
@@ -821,6 +830,13 @@
     renderList();
     drawGraph();
     renderEdgeTable();
+  }
+  // A link from the photo panel or the print summary names an anchored-graph
+  // node; if the graph tab is showing another dataset, switch back first so
+  // the link opens instead of reporting "not found".
+  function switchToAnchored() {
+    if (datasetSel) datasetSel.value = "anchored";
+    applyDataset("anchored");
   }
   if (datasetSel) {
     if (!DATASETS.synthetic_csv) datasetSel.querySelector('option[value="synthetic_csv"]').disabled = true;

@@ -1,0 +1,10 @@
+{
+  "_comment": "Node-level notes. Each entry points a KG node at a section of paper/manuscript.md; the app shows that section's text as written there. Add an entry only when the manuscript states the finding about that node. Never add a claim here that the repo does not contain.",
+  "notes": [
+    {
+      "node": "local:scabies",
+      "why_ko": "왜 OptimusKG 노드가 아니라 지역 노드인가",
+      "manuscript_heading": "### 4.1"
+    }
+  ]
+}
